@@ -25,3 +25,11 @@ test('shared editor shows receipt options and hides unsupported column and page-
  const r=client();await r.c.openRetailReceiptEditor(r.source);vm.runInContext(fs.readFileSync('salepro/js/pages/saletracker.js','utf8'),r.c);r.c.session=r.session();vm.runInContext("_cdExternal=session;_cdPreview={kind:'retail',copy:'both'};",r.c);
  const html=r.c.renderCDEditor();assert.match(html,/ใบเสร็จรับเงินอย่างย่อ/);assert.match(html,/A4 แนวนอน/);assert.match(html,/Manual/);assert.doesNotMatch(html,/คอลัมน์ตาราง|ขึ้นหน้าใหม่|ใบวางบิล/);
 });
+
+
+test('print blocks overflowing fixed receipt content rather than clipping it',()=>{
+ const code=fs.readFileSync('salepro/js/pages/saletracker.js','utf8'),a=code.indexOf('function _cdPrintHTML('),b=code.indexOf('\n',a);
+ for(const overflow of [false,true]){let printed=0,closed=0,message='';const w={document:{open(){},write(){},close(){},querySelector:()=>({querySelectorAll:()=>[{scrollHeight:overflow?200:100,clientHeight:100}]})},focus(){},print(){printed++;},close(){closed++;}};
+ const c=vm.createContext({window:{open:()=>w},setTimeout:fn=>fn(),toast:m=>message=m});vm.runInContext(code.slice(a,b),c);c._cdPrintHTML('<html></html>');assert.equal(printed,overflow?0:1);assert.equal(closed,overflow?1:0);if(overflow)assert.match(message,/รายละเอียดมากเกินพื้นที่/);
+ }
+});

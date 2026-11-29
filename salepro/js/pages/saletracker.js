@@ -1830,7 +1830,7 @@ function openCDPreview(kind, copy, external){
   closeBtn.onclick=close;
   document.addEventListener('keydown',onKey);
 }
-function _cdPrintHTML(html){const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกป๊อปอัป — โปรดอนุญาตแล้วลองใหม่','error');return;}w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{w.focus();w.print();}catch(_){}},500);}
+function _cdPrintHTML(html){const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกป๊อปอัป — โปรดอนุญาตแล้วลองใหม่','error');return;}w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{const fixed=w.document.querySelector('[data-fixed-receipt]');if(fixed&&[...fixed.querySelectorAll('.receipt-items,.receipt-copy')].some(el=>el.scrollHeight>el.clientHeight+2)){toast('รายละเอียดมากเกินพื้นที่ใบเสร็จ กรุณาลดบรรทัดหรือย่อข้อความก่อนพิมพ์','error');w.close();return;}w.focus();w.print();}catch(_){}},500);}
 
 // ── ขอข้ามการรับ PO (ต้องผ่านการอนุมัติจาก Approver ก่อนออกเอกสารได้) ──
 function _stTimeline(text, type) {
