@@ -16,6 +16,7 @@ const TechReports=(()=>{
   const notice=m=>{const e=document.getElementById('report-message');if(e)e.textContent=m;else toast(m,'error');};
   function close(){if(busy)return;if(dirty&&!confirm('ยังมีข้อมูลไม่บันทึก ต้องการปิดรายงานหรือไม่?'))return;document.getElementById('tech-report-modal')?.remove();item=null;report=null;meta=null;dirty=false;}
   function mount(){document.getElementById('tech-report-modal')?.remove();const el=document.createElement('div');el.id='tech-report-modal';el.className='sr-overlay';el.innerHTML='<div class="sr-dialog"><header><h2>รายงานบริการอิเล็กทรอนิกส์</h2><button type="button" id="sr-reference-toggle" aria-expanded="false" onclick="TechReports.toggleReference()">☰ รายการ / รูปหน้างาน</button><button type="button" onclick="TechReports.close()">✕ ปิด</button></header><div id="sr-progress" class="sr-progress" role="status" aria-live="polite" hidden><span></span><progress max="100" aria-label="ความคืบหน้าการโหลดและบันทึก Report"></progress></div><div id="report-message" role="status"></div><div id="report-workspace"></div></div>';document.body.append(el);}
+  function reportPhotoCandidates(job,current=report){return !current||current.type==='general'?jobPhotoUrls(job):jobPhotosForSerial(job,current.fields.serial);}
   async function toggleReference(){
     const root=document.getElementById('tech-report-modal');if(!root||!item)return;
     let drawer=root.querySelector('#sr-reference');
@@ -23,7 +24,7 @@ const TechReports=(()=>{
     drawer=document.createElement('aside');drawer.id='sr-reference';drawer.className='sr-reference';drawer.setAttribute('aria-label','ข้อมูลอ้างอิงจาก SalePro และรูปหน้างาน');root.append(drawer);root.classList.add('sr-reference-open');root.querySelector('#sr-reference-toggle').setAttribute('aria-expanded','true');
     const current=item;const selected=report?.equipmentSource?.id;
     const entries=(item.ds.expiries||[]).filter(e=>!selected||String(e.id)===String(selected));
-    const photos=report ? jobPhotosForSerial(item.job,report.fields.serial) : jobPhotoUrls(item.job);
+    const photos=reportPhotoCandidates(item.job);
     drawer.innerHTML='<header><b>ข้อมูลอ้างอิงหน้างาน</b><button type="button" onclick="TechReports.toggleReference()">✕ ปิด</button></header><p>'+E(item.quoteTitle)+'<br>'+E(item.customer)+'</p><h3>Serial / รายละเอียดจาก SalePro</h3>'+entries.map(e=>'<article><b>'+E(e.name)+'</b><p>S/N: '+E(e.serial||'—')+'</p><div class="sr-reference-detail">'+E(e.sourceDetail||e.note||'ไม่มีรายละเอียดเพิ่มเติม')+'</div></article>').join('')+'<h3>รายการในใบเสนอราคา</h3><div id="sr-reference-items"><label>กำลังโหลดรายละเอียด...<progress aria-label="กำลังโหลดรายละเอียดรายการ"></progress></label></div><h3>รูปหน้างาน ('+photos.length+')</h3><p>กดรูปเพื่อเปิดดูขนาดใหญ่</p><div class="sr-reference-photos">'+photos.map((u,i)=>'<a href="'+E(u)+'" target="_blank" rel="noopener" data-tech-preview="image" data-preview-name="รูปหน้างาน '+(i+1)+'"><img loading="lazy" src="'+E(_driveThumb(u))+'" alt="รูปหน้างาน '+(i+1)+'"><span>รูป '+(i+1)+'</span></a>').join('')+'</div>';
     const photoGrid=drawer.querySelector('.sr-reference-photos');
     photoGrid.dataset.photoJob=String(current.job.id);
@@ -74,14 +75,28 @@ const TechReports=(()=>{
   function createLocalReport(type){if(dirty&&!confirm('ละทิ้งข้อมูลที่ยังไม่บันทึกหรือไม่?'))return;parentId='';meta=null;report=DonnetReport.create(type,{customer:item.customer,site:item.q.SiteAddress||item.q.CustomerAddress,contact:item.job.contactName||item.q.ContactPerson,phone:item.job.contactPhone||item.q.CustomerTel,date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),engineer:currentUser.displayName||item.job.techName},config);if(equipment.length===1)selectEquipment(equipment[0].id);report.brandingProfileId=selectedProfile;report.branding=selectedProfile?(profiles.find(p=>p.id===selectedProfile)?.branding||report.branding):report.branding;report.fields.model='';report.fields.comment=item.job.completionNote||'';dirty=true;render();}
   async function prepareServiceDrafts(){
     if(busy)return;if(dirty&&!confirm('มีข้อมูลยังไม่บันทึก ต้องการเปิดชุด Service Record หรือไม่?'))return;
-    dirty=false;createLocalReport('service');busy=true;let created=0,last,first;
-    try{do{notice('กำลังเตรียม Draft ตาม Serial... '+created+' ฉบับ');last=await api('prepareServiceDrafts',{report});created+=(last.created||[]).length;progress('สร้าง Draft แล้ว '+created+' / '+(created+last.remaining)+' ฉบับ',created+last.remaining?Math.round(created/(created+last.remaining)*100):100);first=first||(last.created||[])[0]||(last.existing||[])[0];}while(last.remaining>0);
+    dirty=false;createLocalReport('service');busy=true;let created=0,last;const wanted=new Set();
+    try{
+      do{
+        notice('กำลังเตรียม Draft ตาม Serial... '+created+' ฉบับ');last=await api('prepareServiceDrafts',{report});
+        const added=last.created||[];created+=added.length;[...added,...(last.existing||[])].forEach(id=>wanted.add(String(id)));
+        progress('สร้าง Draft แล้ว '+created+' / '+(created+Number(last.remaining||0))+' ฉบับ',created+Number(last.remaining||0)?Math.round(created/(created+Number(last.remaining||0))*100):100);
+        if(Number(last.remaining)>0&&!added.length)throw Error('ระบบยังเตรียมรายงานต่อไม่ได้ กรุณาโหลดรายงานล่าสุดแล้วลองใหม่');
+      }while(Number(last.remaining)>0);
       const list=await api('list');reports=list.reports||[];equipment=list.equipment||[];
-      const target=reports.find(m=>m.type==='service'&&m.status==='draft')?.id||first;
-      if(target){const data=await api('get',{id:target});report=data.report;meta=data.meta;parentId=meta.parentId||'';}else{report=null;meta=null;}
-      dirty=false;render();notice('สร้าง Draft ใหม่ '+created+' ฉบับ · เก็บไว้แล้ว กลับมาแก้ต่อได้'+(last.skipped?' · ข้าม '+last.skipped+' รายการที่ Serial ว่าง ไม่ถูกต้อง หรือซ้ำ':'')+' · ยังไม่ลงนามหรือเผยแพร่');
-    }catch(e){dirty=true;notice('เตรียม Draft ยังไม่ครบ: '+e.message+' · กดปุ่มอีกครั้งเพื่อทำต่อ ระบบจะไม่สร้างซ้ำ');}finally{busy=false;}
+      const related=reports.filter(m=>m.type==='service'&&wanted.has(String(m.id)));
+      const target=related.find(m=>m.status==='draft')||related[0]||reports.find(m=>m.type==='service'&&m.status==='draft');
+      if(target){
+        const data=await api('get',{id:target.id});report=data.report;meta=data.meta;parentId=meta.parentId||'';dirty=false;render();
+        if(created)notice('สร้าง Draft ใหม่ '+created+' ฉบับ · เก็บไว้แล้ว กลับมาแก้ต่อได้ · ยังไม่ลงนามหรือเผยแพร่');
+        else if(meta.status==='draft')notice('เปิด Draft เดิมให้แก้ต่อแล้ว · ไม่มีการสร้างซ้ำ · ยังไม่ลงนามหรือเผยแพร่');
+        else notice('Serial นี้มีรายงานที่ลงนามแล้ว · เปิดฉบับเดิมให้ตรวจสอบ หากต้องการแก้ไขให้กด “สร้างฉบับแก้ไข”');
+      }else{
+        meta=null;dirty=true;render();notice('ยังไม่มี Serial ที่ใช้สร้าง Draft อัตโนมัติได้'+(last.skipped?' · ข้าม '+last.skipped+' รายการที่ Serial ว่าง ไม่ถูกต้อง หรือซ้ำ':'')+' · กรอก Serial และรายละเอียดในแบบฟอร์มนี้แล้วกด “บันทึก Draft” · แบบฟอร์มนี้ยังไม่ได้บันทึก');
+      }
+    }catch(e){dirty=true;notice('เตรียม Draft ยังไม่ครบ: '+e.message+' · แบบฟอร์มยังอยู่ กดปุ่มอีกครั้งเพื่อทำต่อ ระบบจะไม่สร้างซ้ำ');}finally{busy=false;}
   }
+
   async function load(id){if(busy)return;if(dirty&&!confirm('ยังมีข้อมูลไม่บันทึก เปิดรายงานอื่นหรือไม่?'))return;busy=true;try{const data=await api('get',{id});meta=data.meta;report=data.report;parentId=meta.parentId||'';dirty=false;render();}catch(e){notice(e.message);}finally{busy=false;}}
   function editRevision(){if(busy)return;if(!meta||meta.status!=='signed')return;parentId=meta.id;report=JSON.parse(JSON.stringify(report));delete report.number;delete report.signedAt;delete report.signedBy;report.signature='';report.customerSignature='';meta=null;dirty=true;render();}
   function pickerLabel(value,type){if(!value)return type==='date'?'เลือกวันที่':'เลือกเวลา';if(type==='time')return value+' น.';const parts=value.split('-').map(Number);if(parts.length!==3||parts.some(n=>!Number.isFinite(n))||!/^\d{4}-\d{2}-\d{2}$/.test(value))return value;return new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric'}).format(new Date(parts[0],parts[1]-1,parts[2]));}
@@ -114,9 +129,9 @@ const TechReports=(()=>{
     if(!area||!report)return;
     const locked=meta?.status==='signed';
     const serial=DonnetReport.serial(report.fields.serial);
-    const photos=locked?report.photos:[...new Set([...jobPhotosForSerial(item.job,serial),...report.photos])];
-    area.innerHTML='<p>'+E(serial?'Serial '+serial:'รูปทั่วไป')+'</p><div class="sr-grid">'+photos.map((url,index)=>
-      '<label><input type="checkbox" data-report-photo="'+index+'" '+(report.photos.includes(url)?'checked':'')+'> รูป '+(index+1)+'</label>'
+    const photos=locked?report.photos:[...new Set([...reportPhotoCandidates(item.job),...report.photos])];
+    area.innerHTML='<p>'+E(report.type==='general'?'รูปหน้างานทั้งหมด (ทุกกลุ่ม Serial)':serial?'Serial '+serial:'รูปทั่วไป')+'</p><div class="sr-grid">'+photos.map((url,index)=>
+      '<label class="sr-photo-option"><img loading="lazy" src="'+E(_driveThumb(url))+'" alt="รูปหน้างาน '+(index+1)+'"><span><input type="checkbox" data-report-photo="'+index+'" '+(report.photos.includes(url)?'checked':'')+'> รูป '+(index+1)+'</span></label>'
     ).join('')+'</div>'+(!photos.length?'<p>ยังไม่มีรูปในกลุ่มนี้</p>':'');
     if(locked&&photos.length)area.insertAdjacentHTML('beforeend','<p>หากต้องการเอารูปออกจากฉบับที่เซ็นแล้ว ให้กดสร้างฉบับแก้ไข</p>');
     if(!locked&&photos.length)area.insertAdjacentHTML('beforeend','<p>เอาเครื่องหมายออกเพื่อนำรูปออกจาก Draft แล้วกดบันทึก</p>');
@@ -132,8 +147,7 @@ const TechReports=(()=>{
   }
   function setReportSerial(value){
     if(DonnetReport.serial(report.fields.serial)!==DonnetReport.serial(value)){
-      const available=jobPhotosForSerial(item.job,value);
-      report.photos=report.photos.filter(url=>available.includes(url));
+      if(report.type==='service'){const available=jobPhotosForSerial(item.job,value);report.photos=report.photos.filter(url=>available.includes(url));}
       report.fields.serial=value;
       const drawer=document.getElementById('sr-reference');
       if(drawer&&!drawer.hidden){drawer.remove();toggleReference();}
