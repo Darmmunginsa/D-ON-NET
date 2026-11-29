@@ -40,19 +40,24 @@ function buildRetailReceiptHTML(invoice,copy='customer',advance=false,review=fal
   const money=value=>Number(value).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
   const customer=typeof quotesData!=='undefined'?quotesData.find(row=>String(row.id)===String(invoice.QuoteID))||{}:{};
   const date=advance?'____ / ____ / ______':String(invoice.DocumentDate||'').split('-').reverse().join('/');
-  const receiptNote=String(quote.Note??customer.Note??'').trim();
-  const insertedNotes=(totals.documentNotes||[]).filter(text=>String(text).trim());
-  const noteRows=insertedNotes.map(text=>'<tr class="receipt-inserted-note"><td></td><td class="note-description" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5">'+esc(text)+'</td><td></td></tr>').join('');
-  const lineAmounts=retailReceiptLineAmounts(totals);
-  const productRows=totals.lines.map((item,index)=>'<tr class="receipt-product"><td class="center">'+(index+1)+'</td><td><div class="receipt-product-name">'+esc(item.Title||'')+'</div>'+(item.Description?'<div class="receipt-product-detail">'+esc(item.Description)+'</div>':'')+'<div class="receipt-product-quantity">จำนวน '+esc(Number(item.Quantity).toLocaleString('th-TH',{maximumFractionDigits:3}))+' '+esc(item.Unit||'')+'</div></td><td class="num">'+money(lineAmounts[index])+'</td></tr>').join('');
-  const rows=productRows+noteRows+Array.from({length:Math.max(0,7-totals.lines.length-[receiptNote,...insertedNotes].filter(Boolean).join('\n').split(/\r?\n/).length)},()=>'<tr class="empty"><td>&nbsp;</td><td></td><td></td></tr>').join('');
-  const renderCopy=copyKey=>`<article class="receipt-copy" data-copy="${copyKey}">
+  const amounts=retailReceiptLineAmounts(totals);
+  const defaultRows=totals.lines.map((it,i)=>({t:'item',name:it.Title||'',desc:it.Description||'',qty:it.Quantity,unit:it.Unit||'',price:amounts[i]/Number(it.Quantity),amount:amounts[i]})).concat((totals.documentNotes||[]).map(text=>({t:'note',desc:text})));
+  const displayRows=invoice.Layout?.rows||defaultRows;
+  const receiptNote=String(invoice.Layout?invoice.Layout.note:(quote.Note??customer.Note??'')).trim();
+  const edited=invoice.Layout?retailReceiptManualCents(displayRows,false):Math.round(totals.gross*100);
+  const printGross=Number.isFinite(edited)?edited/100:totals.gross;
+  let productNumber=0;
+  const rows=displayRows.map(r=>{
+    if(r.t==='note'||r.t==='group')return '<tr class="receipt-inserted-note"><td></td><td class="note-description" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5">'+(r.name?'<b>'+esc(r.name)+'</b>\n':'')+esc(r.desc||'')+'</td><td></td></tr>';
+    productNumber++;return '<tr class="receipt-product"><td class="center">'+esc(r.no||productNumber)+'</td><td><div class="receipt-product-name">'+esc(r.name||'')+'</div>'+(r.pn?'<small>'+esc(r.pn)+'</small>':'')+(r.desc?'<div class="receipt-product-detail">'+esc(r.desc)+'</div>':'')+'<div class="receipt-product-quantity">จำนวน '+esc(r.qty??'')+' '+esc(r.unit||'')+'</div></td><td class="num">'+money(Number(String(r.amount??'').replace(/,/g,''))||0)+'</td></tr>';
+  }).join('')+Array.from({length:displayRows.some(r=>r.desc||r.t==='note')?0:Math.max(0,5-displayRows.length-String(receiptNote).split(/\r?\n/).length)},()=>'<tr class="empty"><td>&nbsp;</td><td></td><td></td></tr>').join('');
+  const renderCopy=copyKey=>`<article class="receipt-copy" data-copy="${copyKey}"><div class="receipt-trim-guide" aria-hidden="true"><span>แนวตัด</span></div>
   <header><div class="brand">${logo?'<img class="company-logo" src="'+esc(logo)+'" alt="โลโก้บริษัท">':''}<div><h1>${esc(company.CompanyName)}</h1>${company.CompanyNameEn?'<p>'+esc(company.CompanyNameEn)+'</p>':''}<p class="small">${esc(company.Address)}</p><p class="small">โทร. ${esc(company.Phone)} · เลขประจำตัวผู้เสียภาษี ${esc(company.TaxID)}</p><p class="small">${esc(company.Branch||'สำนักงานใหญ่')}</p></div></div><div class="copy">${copyKey==='company'?'สำเนาบริษัท':'ต้นฉบับลูกค้า'}</div></header>
   <h2>ใบเสร็จรับเงิน<small>RECEIPT</small></h2><p class="receipt-reference">อ้างอิงใบเสนอราคา ${esc(quote.Title)}</p>
   ${review?'<p class="review">ฉบับตรวจสอบ — ยังไม่อนุมัติให้ใช้รับเงิน</p>':''}
   <div class="meta"><div class="customer"><p>นามลูกค้า <span class="under">${esc(quote.ClientName)}</span></p><p>ที่อยู่ <span class="under">${esc(quote.CustomerAddress||quote.ClientAddress||customer.CustomerAddress||'')}</span></p><p>เลขประจำตัวผู้เสียภาษี <span class="under">${esc(quote.CustomerTaxID||quote.ClientTaxID||customer.CustomerTaxID||'')}</span></p></div><div class="document-meta"><p>เลขที่ <span class="under">${esc(invoice.Title)}</span></p><p>วันที่ <span class="under">${esc(date)}</span></p></div></div>
   <table><colgroup><col style="width:9%"><col style="width:66%"><col style="width:25%"></colgroup><thead><tr><th>ลำดับ</th><th>รายการ / เอกสารอ้างอิง</th><th>จำนวนเงิน</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="total"><div class="words">ตัวอักษร: ${esc(bahtText(totals.gross))}</div><div class="amount"><span>รวมเงิน<br><small>TOTAL</small></span><strong>${money(totals.gross)}</strong></div></div>
+  <div class="total"><div class="words">ตัวอักษร: ${esc(bahtText(printGross))}</div><div class="amount"><span>รวมเงิน<br><small>TOTAL</small></span><strong>${money(printGross)}</strong></div></div>
   ${receiptNote?'<div class="receipt-remarks"><b>หมายเหตุ:</b> '+esc(receiptNote)+'</div>':''}
   <div class="payment">□ เงินสด &nbsp; __________________ บาท<br>□ เงินโอน &nbsp; __________________ บาท<br>□ เช็คธนาคาร __________________ เลขที่ __________________<br>ลงวันที่ __________________ จำนวนเงิน __________________ บาท</div>
   <p class="note">กรณีชำระด้วยเช็ค ใบเสร็จรับเงินจะสมบูรณ์เมื่อบริษัทฯ ได้รับเงินแล้วเท่านั้น</p>
@@ -60,17 +65,17 @@ function buildRetailReceiptHTML(invoice,copy='customer',advance=false,review=fal
   </article>`;
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ใบเสร็จรับเงิน ${esc(invoice.Title)}</title><style>
     @page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0 auto;padding:12px;color:#172b42;background:#e9edf2;font:11px/1.4 Tahoma,"Leelawadee UI",sans-serif}
-    .receipt-sheet{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:281mm;min-height:194mm;margin:0 auto;background:white}
+    .receipt-sheet{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:281mm;min-height:0;margin:0 auto;background:white}
     .receipt-sheet:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed #9aa5b1;pointer-events:none}.cut-label{position:absolute;left:50%;top:1mm;transform:translateX(-50%);background:white;color:#64748b;font-size:8px;padding:2px;writing-mode:vertical-rl}
-    .receipt-copy{padding:4mm 5mm;min-width:0;break-inside:avoid}header{position:relative;padding-top:17px;min-height:65px}.brand{display:flex;gap:9px;align-items:center}.brand>div{min-width:0;overflow-wrap:anywhere}
+    .receipt-trim-guide{position:absolute;inset:0 2.5mm 0;border:1px dashed #9aa5b1;pointer-events:none}.receipt-trim-guide>span{position:absolute;left:-2px;top:45%;transform:translateX(-50%);writing-mode:vertical-rl;background:white;color:#64748b;font-size:7px;padding:2px}.receipt-copy{position:relative;padding:4mm 5mm;min-width:0;break-inside:avoid}header{position:relative;padding-top:14px;min-height:60px}.brand{display:flex;gap:9px;align-items:center}.brand>div{min-width:0;overflow-wrap:anywhere}
     .company-logo{display:block;max-width:100px;max-height:50px;width:auto;height:auto;object-fit:contain;flex-shrink:0}h1{font-size:14px;margin:0 0 3px;line-height:1.35}p{margin:2px 0}.small{font-size:9px;line-height:1.4}
     .copy{position:absolute;top:0;right:0;border:1px solid #69517f;border-radius:3px;padding:2px 8px;white-space:nowrap;font-size:10px}
-    h2{border:1.5px solid #69517f;border-radius:4px;width:130px;margin:6px auto;text-align:center;font-size:16px;line-height:1.3;padding:4px}h2 small{display:block;font-size:10px;font-weight:400}
-    .meta{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:10px;margin:10px 0}.customer{min-width:0;overflow-wrap:anywhere}.under{border-bottom:1px dotted #b3bbc5;padding:1px 3px;overflow-wrap:anywhere}
-    table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group;background:#68517e;color:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}th,td{border:1px solid #8d96a3;padding:4px}th{font-weight:500;text-align:center}tr{break-inside:avoid}.empty td{height:20px;padding:0 5px}.center{text-align:center}.num{text-align:right;white-space:nowrap}
-    .total{display:grid;grid-template-columns:minmax(0,1fr) 140px;border:1px solid #606b78;border-top:0;break-inside:avoid}.words{padding:7px;border-right:1px solid #606b78;font-size:10px;overflow-wrap:anywhere}.amount{padding:6px;display:flex;gap:5px;justify-content:space-between;align-items:center}.amount strong{font-size:14px;white-space:nowrap}.amount>span{white-space:nowrap}.document-meta p{display:grid;grid-template-columns:32px minmax(0,1fr);gap:3px;align-items:baseline;white-space:nowrap}.document-meta .under{white-space:nowrap;font-size:10px;padding:1px 0}
-    .receipt-product-name{font-weight:600;overflow-wrap:anywhere}.receipt-product-detail{white-space:pre-line;overflow-wrap:anywhere;font-size:10px;margin-top:3px}.receipt-product-quantity{font-size:10px;color:#526175;margin-top:3px}.receipt-reference{font-size:9px;margin:2px 0}.receipt-remarks{margin:7px 0;padding:6px;border:1px solid #bcc5d1;font-size:10px;white-space:pre-line;overflow-wrap:anywhere;break-inside:avoid}.payment{padding:6px 5px;line-height:1.55;font-size:10px}.note{text-align:center;font-size:8px;margin:7px 0}.signatures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #606b78;break-inside:avoid;font-size:9px}.signatures>div{padding:10px 5px 7px;min-height:62px;border-right:1px solid #606b78;overflow-wrap:anywhere}.signatures>div:last-child{border:0}.line{margin-top:13px;border-bottom:1px dotted #b3bbc5}.review{border:1px solid #be123c;color:#be123c;padding:5px;font-size:10px}
-    @media print{body{padding:0;background:white}.receipt-sheet{width:100%;margin:0;min-height:0;break-inside:avoid}.receipt-copy{padding-top:2mm;padding-bottom:0}.total,.payment,.signatures{break-inside:avoid}}
+    h2{border:1.5px solid #69517f;border-radius:4px;width:130px;margin:4px auto;text-align:center;font-size:16px;line-height:1.3;padding:4px}h2 small{display:block;font-size:10px;font-weight:400}
+    .meta{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:10px;margin:6px 0}.customer{min-width:0;overflow-wrap:anywhere}.under{border-bottom:1px dotted #b3bbc5;padding:1px 3px;overflow-wrap:anywhere}
+    table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group;background:#68517e;color:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}th,td{border:1px solid #8d96a3;padding:3px}th{font-weight:500;text-align:center}tr{break-inside:avoid}.empty td{height:20px;padding:0 5px}.center{text-align:center}.num{text-align:right;white-space:nowrap}
+    .total{display:grid;grid-template-columns:minmax(0,1fr) 140px;border:1px solid #606b78;border-top:0;break-inside:avoid}.words{padding:5px;border-right:1px solid #606b78;font-size:10px;overflow-wrap:anywhere}.amount{padding:6px;display:flex;gap:5px;justify-content:space-between;align-items:center}.amount strong{font-size:14px;white-space:nowrap}.amount>span{white-space:nowrap}.document-meta p{display:grid;grid-template-columns:32px minmax(0,1fr);gap:3px;align-items:baseline;white-space:nowrap}.document-meta .under{white-space:nowrap;font-size:10px;padding:1px 0}
+    .receipt-product-name{font-weight:600;overflow-wrap:anywhere}.receipt-product-detail{white-space:pre-line;overflow-wrap:anywhere;font-size:10px;margin-top:3px}.receipt-product-quantity{font-size:10px;color:#526175;margin-top:3px}.receipt-reference{font-size:9px;margin:2px 0}.receipt-remarks{margin:7px 0;padding:6px;border:1px solid #bcc5d1;font-size:10px;white-space:pre-line;overflow-wrap:anywhere;break-inside:avoid}.payment{padding:4px 5px;line-height:1.4;font-size:10px}.note{text-align:center;font-size:8px;margin:7px 0}.signatures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #606b78;break-inside:avoid;font-size:9px}.signatures>div{padding:10px 5px 7px;min-height:56px;border-right:1px solid #606b78;overflow-wrap:anywhere}.signatures>div:last-child{border:0}.line{margin-top:13px;border-bottom:1px dotted #b3bbc5}.review{border:1px solid #be123c;color:#be123c;padding:5px;font-size:10px}
+    @media print{body{padding:0;background:white}.receipt-sheet{width:100%;margin:0;min-height:0;break-inside:avoid}.receipt-copy{padding-top:2mm;padding-bottom:3mm}.total,.payment,.signatures{break-inside:avoid}}
 </style></head><body><main class="receipt-sheet"><span class="cut-label">แนวตัด</span>${renderCopy('customer')}${renderCopy('company')}</main></body></html>`;
 }
 
@@ -91,7 +96,7 @@ async function issueRetailReceipt(){
     const invoices=await getListItems('SalesTaxInvoices');
     const existing=invoices.filter(row=>String(row.QuoteID)===String(quoteId));
     const issued=existing.find(row=>row.DocumentType==='abbreviated'&&row.Snapshot);
-    if(issued){printViaIframe(await buildRetailReceiptPrintHTML(issued,document.getElementById('cpo-copy')?.value==='company'?'company':'customer'));status.textContent='เปิดเอกสารเดิม '+issued.Title;return;}
+    if(issued){await openRetailReceiptEditor(issued,document.getElementById('cpo-copy')?.value==='company'?'company':'customer');status.textContent='เปิดเอกสารเดิม '+issued.Title;return;}
     if(existing.length)throw Error('งานนี้มีใบกำกับภาษีแล้ว กรุณาตรวจเอกสารเดิมก่อนออกเพิ่ม');
     const approvalResult=await _call({action:'retailReceiptApproval',op:'get',quoteId});
     const approval=approvalResult.item;
@@ -119,7 +124,7 @@ async function issueRetailReceipt(){
     }
     const saved=await createListItem('SalesTaxInvoices',invoice);
     status.textContent='ออกเอกสาร '+invoice.Title+' และบันทึก VAT แล้ว';
-    printViaIframe(await buildRetailReceiptPrintHTML({...invoice,...saved},document.getElementById('cpo-copy')?.value==='company'?'company':'customer'));
+    await openRetailReceiptEditor({...invoice,...saved},document.getElementById('cpo-copy')?.value==='company'?'company':'customer');
     if(String(stQuoteId)===String(quoteId))await loadSTTaxInvoices(quoteId);
   }catch(error){status.textContent=error.message;toast(error.message,'error');}
   finally{retailReceiptBusy=false;}
@@ -145,7 +150,7 @@ async function retailAdvanceAction(op,quoteId=stQuoteId,revision,copy){
     const req={action:'retailReceiptApproval',op,quoteId,revision:revision||retailAdvanceRecord?.UpdatedAt};
     if(op==='request'){req.eligible=document.getElementById('cpo-retail-eligible').checked;req.company=Object.fromEntries(['CompanyName','Address','TaxID','Phone','Branch','FooterText'].map(k=>[k,companySettings[k]||'']));}
     const result=await _call(req);
-    if(op==='print')printViaIframe(await buildRetailReceiptPrintHTML({...result.item,DocumentDate:''},(copy||document.getElementById('cpo-copy')?.value)==='company'?'company':'customer',true));
+    if(op==='print')await openRetailReceiptEditor({...result.item,DocumentDate:''},'both',true);
     if(op==='request'||op==='notify')toast('คำขอ'+(result.item.Status==='approved'?'อนุมัติแล้ว':': '+retailApprovalEmailMessage(result.item)),result.item.EmailStatus==='failed'?'warning':'success');
     else toast(op==='print'?'บันทึกประวัติการพิมพ์แล้ว':'บันทึกผลแล้ว','success');
     if(String(quoteId)===String(stQuoteId))await loadRetailAdvance();
@@ -175,7 +180,7 @@ async function renderRetailApprovals(){
       const actions=record.Status==='approved'?[['พิมพ์เว้นวันที่','print']]:[['ตรวจเอกสาร','preview'],...(mayDecide?[['อนุมัติ','approve'],['ไม่อนุมัติ','reject']]:[])];
 
       for(const [label,action] of actions){const button=document.createElement('button');button.className='btn btn-sm'+(action==='print'?' btn-primary':'');button.textContent=label;
-        button.onclick=async()=>{try{if(action==='preview')printViaIframe(await buildRetailReceiptPrintHTML({...record,DocumentDate:''},'company',true,true));else await retailAdvanceAction(action,record.QuoteID,record.UpdatedAt,'both');}catch(error){toast(error.message,'error');}};card.append(button);}
+        button.onclick=async()=>{try{if(action==='preview')await openRetailReceiptEditor({...record,DocumentDate:''},'both',true,true);else await retailAdvanceAction(action,record.QuoteID,record.UpdatedAt,'both');}catch(error){toast(error.message,'error');}};card.append(button);}
       if(record.Status==='approved'){const hint=document.createElement('small');hint.style.display='block';hint.textContent='A4 แนวนอน · ต้นฉบับลูกค้าและสำเนาบริษัทในหน้าเดียว · หรือเปิดงานขาย > PO ลูกค้า > ใบเสร็จอย่างย่อ > พิมพ์เว้นวันที่';card.append(hint);}
       box.append(card);
     }
@@ -200,4 +205,26 @@ async function buildRetailReceiptPrintHTML(invoice,...options){
     snapshot.totals.documentNotes=rows.filter(it=>String(it.QuoteID)===String(invoice.QuoteID)&&it.Title==='__NOTE__').map(it=>String(it.Description||''));
   }
   return buildRetailReceiptHTML({...invoice,Snapshot:JSON.stringify(snapshot)},...options);
+}
+
+function retailReceiptManualCents(rows,strict=true){
+  let total=0,count=0;for(const r of rows||[]){if(r.t==='note'||r.t==='group')continue;const text=String(r.amount??'').replace(/,/g,'').trim(),value=Number(text);if(!text||!Number.isFinite(value)||value<0||Math.abs(value*100-Math.round(value*100))>0.00001){if(strict)throw Error('กรอกจำนวนเงินเป็นเลขไม่ติดลบ ทศนิยมไม่เกิน 2 ตำแหน่ง');return NaN;}count++;total+=Math.round(value*100);}if(!count){if(strict)throw Error('ต้องมีรายการอย่างน้อย 1 รายการ');return NaN;}return total;
+}
+async function openRetailReceiptEditor(invoice,copy='both',advance=false,review=false){
+  if(typeof openCDPreview!=='function'||!invoice.QuoteID)return printViaIframe(await buildRetailReceiptPrintHTML(invoice,copy,advance,review));
+  const quoteId=invoice.QuoteID,email=String(currentUser?.email||'').trim().toLowerCase();
+  const loaded=await _call({action:'retailReceiptLayout',op:'get',quoteId});
+  const source=loaded.source,snapshot=JSON.parse(source.Snapshot);
+  if(!Array.isArray(snapshot.totals.documentNotes)){const rows=await getListItems(CONFIG.lists.quoteItems);snapshot.totals.documentNotes=rows.filter(r=>String(r.QuoteID)===String(quoteId)&&r.Title==='__NOTE__').map(r=>String(r.Description||''));}
+  const effective={...source,Snapshot:JSON.stringify(snapshot)},amounts=retailReceiptLineAmounts(snapshot.totals),clone=v=>JSON.parse(JSON.stringify(v));
+  const seed=()=>snapshot.totals.lines.map((r,i)=>({t:'item',no:'',pn:r.PartNumber||'',name:r.Title||'',desc:r.Description||'',qty:r.Quantity,unit:r.Unit||'',price:Math.round(amounts[i]/Number(r.Quantity)*100)/100,amount:amounts[i]})).concat((snapshot.totals.documentNotes||[]).map(text=>({t:'note',name:'',desc:text})));
+  const state={docManual:{on:true,rows:clone(loaded.layout?.rows||seed())},docReferNote:{retail:loaded.layout?.note??snapshot.quote.Note??(typeof quotesData!=='undefined'?quotesData.find(q=>String(q.id)===String(quoteId))?.Note:'')??''}};
+  let baseline=JSON.stringify(state),revision=loaded.revision,saving=false;
+  const validate=()=>{if(retailReceiptManualCents(state.docManual.rows)!==Math.round(snapshot.totals.gross*100))throw Error('ยอดรวมรายการต้องตรงกับยอดเอกสารเดิม '+Number(snapshot.totals.gross).toLocaleString('th-TH',{minimumFractionDigits:2}));};
+  const build=()=>buildRetailReceiptHTML({...effective,Layout:{rows:state.docManual.rows,note:state.docReferNote.retail}},'both',advance,review);
+  const session={state,title:'ใบเสร็จรับเงินอย่างย่อ',kinds:[['retail','ใบเสร็จรับเงินอย่างย่อ']],copies:[['both','ต้นฉบับลูกค้า + สำเนาบริษัท (A4 แนวนอน)']],hideColumns:true,hideBreaks:true,noteLabel:'หมายเหตุท้ายเอกสาร',manualHelp:'ปรับรายการ รายละเอียด จำนวน หน่วย และจำนวนเงินได้ · ยอดรวมต้องตรงกับยอดเดิม · ไม่แก้ข้อมูลขายหรือ Finance',seedRows:()=>clone(seed()),isDirty:()=>JSON.stringify(state)!==baseline,build,buildBoth:()=>{validate();return build();},warning:()=>{try{validate();return '<span style="color:#15803d">ยอดตรงกับเอกสารเดิม '+snapshot.totals.gross+'</span>';}catch(error){return '<span style="color:#b91c1c">'+escHtml(error.message)+'</span>';}},save:async()=>{
+    if(saving)throw Error('กำลังบันทึก');if(String(currentUser?.email||'').trim().toLowerCase()!==email)throw Error('บัญชีเปลี่ยน กรุณาเปิดใหม่');validate();const captured=JSON.stringify(state);saving=true;
+    try{const payload=JSON.parse(captured),result=await _call({action:'retailReceiptLayout',op:'save',quoteId,revision,expectedSnapshot:source.Snapshot,layout:{rows:payload.docManual.rows,note:payload.docReferNote.retail}});revision=result.revision;baseline=captured;}finally{saving=false;}
+  }};
+  if(String(currentUser?.email||'').trim().toLowerCase()!==email)throw Error('บัญชีเปลี่ยน กรุณาเปิดใหม่');openCDPreview('retail','both',session);
 }

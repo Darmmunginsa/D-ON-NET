@@ -1646,10 +1646,10 @@ function renderCDEditor() {
   const esc=escHtml;
   let h='';
   // ชนิดเอกสาร + สำเนา (สลับได้ในพรีวิว)
-  const kinds=_cdExternal?[['billing','ใบวางบิล']]:[['delivery','ใบส่งของ/ใบแจ้งหนี้'],['tax','ใบกำกับภาษี'],['receipt','ใบเสร็จรับเงิน'],['tempdelivery','ใบส่งของชั่วคราว']];
+  const kinds=_cdExternal?.kinds||(_cdExternal?[['billing','ใบวางบิล']]:[['delivery','ใบส่งของ/ใบแจ้งหนี้'],['tax','ใบกำกับภาษี'],['receipt','ใบเสร็จรับเงิน'],['tempdelivery','ใบส่งของชั่วคราว']]);
   h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">ชนิดเอกสาร</div>';
   h+='<select onchange="switchCDKind(this.value)" style="width:100%;font-size:12px;margin-bottom:8px">'+kinds.map(k=>'<option value="'+k[0]+'" '+(kind===k[0]?'selected':'')+'>'+k[1]+'</option>').join('')+'</select>';
-  const copies=_cdExternal?[['customer','ต้นฉบับ'],['billingcopy','สำเนา']]:[['customer','ต้นฉบับลูกค้า'],['acct','สำเนา (บัญชี)'],['company','สำเนาบริษัท']];
+  const copies=_cdExternal?.copies||(_cdExternal?[['customer','ต้นฉบับ'],['billingcopy','สำเนา']]:[['customer','ต้นฉบับลูกค้า'],['acct','สำเนา (บัญชี)'],['company','สำเนาบริษัท']]);
   h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">สำเนา</div>';
   h+='<select onchange="switchCDCopy(this.value)" style="width:100%;font-size:12px;margin-bottom:12px">'+copies.map(c=>'<option value="'+c[0]+'" '+((_cdPreview&&_cdPreview.copy)===c[0]?'selected':'')+'>'+c[1]+'</option>').join('')+'</select>';
   // สินค้าเป็น Hardware → เลขเอกสารใช้ TAX แทน IV/RV
@@ -1658,8 +1658,9 @@ function renderCDEditor() {
   try { (!_cdExternal&&typeof companySettings!=='undefined'&&companySettings.DocTypes||[]).forEach(function(t){ if(t&&t.key&&(t.name||'').trim()){ const on=(dm.pfxKey===t.key); h+='<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin-bottom:8px;cursor:pointer;padding:6px 8px;border:1px dashed #cbd5e1;border-radius:6px"><input type="checkbox" '+(on?'checked':'')+' onchange="setCDDocPrefix(\''+t.key+'\',this.checked)"> 🏷 '+esc(t.name)+' — เลขเอกสารใช้ <b>'+esc(t.prefix||'')+'</b> แทน IV/RV</label>'; } }); } catch(e){}
   // ข้อความเหนือ E.&O.E.
   const rn=(_cdState().docReferNote||{})[kind]||'';
-  h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">ข้อความเหนือ "ผิด ตก ยกเว้น" (ต่อชนิดเอกสาร)</div>';
+  h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">'+(_cdExternal?.noteLabel||'ข้อความเหนือ "ผิด ตก ยกเว้น" (ต่อชนิดเอกสาร)')+'</div>';
   h+='<textarea oninput="setCDReferNote(this.value)" placeholder="เช่น อ้างอิงใบเสนอราคา..." style="width:100%;min-height:52px;font-size:12px;line-height:1.5;margin-bottom:12px">'+esc(rn)+'</textarea>';
+  if(!_cdExternal?.hideColumns){
   // คอลัมน์: ซ่อน/แสดง + ความกว้าง
   h+='<div style="border-top:1px solid #e2e8f0;margin:6px 0 8px"></div>';
   h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:6px">คอลัมน์ตาราง (ซ่อน/แสดง · ปรับความกว้าง)</div>';
@@ -1680,12 +1681,13 @@ function renderCDEditor() {
     return row+'</div>';
   }).join('');
   h+='<div style="font-size:10px;color:#94a3b8;margin-bottom:12px">* คอลัมน์ "รายการ" ยืดเต็มพื้นที่ที่เหลือเสมอ</div>';
+  }
   // Manual toggle
   h+='<div style="border-top:1px solid #e2e8f0;margin:6px 0 10px"></div>';
   h+='<label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;cursor:pointer"><input type="checkbox" '+(_manual?'checked':'')+(_cdExternal?' disabled':'')+' onchange="toggleCDManual(this.checked)"> ✎ ปรับรายการเอง (Manual)</label>';
   if(_manual){
     const rows=dm.rows||[];
-    h+='<div style="font-size:10.5px;color:#64748b;margin-bottom:6px">แก้ได้ทุกช่อง ไม่จำกัดบรรทัด · ยอดรวม/VAT/สุทธิ คิดจากคอลัมน์ "จำนวนเงิน" ที่กรอกเอง</div>';
+    h+='<div style="font-size:10.5px;color:#64748b;margin-bottom:6px">'+(_cdExternal?.manualHelp||'แก้ได้ทุกช่อง ไม่จำกัดบรรทัด · ยอดรวม/VAT/สุทธิ คิดจากคอลัมน์ "จำนวนเงิน" ที่กรอกเอง')+'</div>';
     h+='<button onclick="fillCDFromQuote()" style="width:100%;font-size:12px;padding:7px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:6px;cursor:pointer;margin-bottom:6px;font-weight:600">⟲ ดึงรายการจากใบเสนอราคามาแก้</button>';
     if(!_cdExternal)h+='<button onclick="openCDAIImport()" style="width:100%;font-size:12px;padding:7px;border:none;background:#17356b;color:#fff;border-radius:6px;cursor:pointer;margin-bottom:6px;font-weight:600">🤖 ดูดจากไฟล์ใบเสนอราคา (AI · PDF/รูป)</button>';
     h+='<button onclick="openCDPasteImport()" style="width:100%;font-size:12px;padding:6px;border:1px solid #2563a8;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;margin-bottom:8px">📋 วางจากตาราง (Excel)</button>';
@@ -1727,6 +1729,7 @@ function renderCDEditor() {
       +'<button onclick="addCDManualRow(\'group\')" style="flex:1;font-size:11px;padding:6px 4px;border:1px dashed #6366f1;background:none;color:#4f46e5;border-radius:6px;cursor:pointer">+ หัวข้อกลุ่ม</button>'
       +'<button onclick="addCDManualRow(\'note\')" style="flex:1;font-size:11px;padding:6px 4px;border:1px dashed #94a3b8;background:none;color:#475569;border-radius:6px;cursor:pointer">+ หมายเหตุ</button>'
       +'</div>';
+    if(!_cdExternal?.hideBreaks){
     // ── แบ่งหน้า (ขึ้นหน้าใหม่หลังรายการ) — index อ้างอิงลำดับรายการที่แสดงจริง ──
     const _hasC = r => (r.t==='group'||r.t==='note') ? String(r.name||r.desc||'').trim()!=='' : ['no','pn','name','desc','qty','unit','price','amount'].some(f=>String(r[f]||'').trim());
     const _rr = rows.filter(_hasC);
@@ -1743,6 +1746,7 @@ function renderCDEditor() {
              :'<button onclick="addCDBreak('+idx+')" style="border:1px dashed #d97706;background:none;border-radius:4px;padding:2px 7px;font-size:10px;cursor:pointer;color:#b45309;white-space:nowrap">+ ขึ้นหน้าใหม่</button>')
         +'</div>';
     }).join('')+'<div style="margin-bottom:12px"></div>';
+    }
   }
   return h;
 }
@@ -1803,7 +1807,7 @@ function openCDPreview(kind, copy, external){
   const ov=document.createElement('div'); ov.id='_docOverlay';
   ov.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,0.62);display:flex;flex-direction:column;padding:10px 12px;gap:8px';
   const bar=document.createElement('div'); bar.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px';
-  bar.innerHTML='<div style="color:#fff;font-size:13px;font-weight:600">พรีวิว / จัดหน้าเอกสาร '+(_cdExternal?'ใบวางบิล':'PO ลูกค้า')+'</div>';
+  bar.innerHTML='<div style="color:#fff;font-size:13px;font-weight:600">พรีวิว / จัดหน้าเอกสาร '+(_cdExternal?escHtml(_cdExternal.title||'ใบวางบิล'):'PO ลูกค้า')+'</div>';
   const btns=document.createElement('div'); btns.style.cssText='display:flex;gap:8px';
   const printBtn=document.createElement('button'); printBtn.textContent='🖨 พิมพ์ / บันทึก PDF'; printBtn.style.cssText='padding:8px 18px;background:#17356b;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer';
   const closeBtn=document.createElement('button'); closeBtn.textContent='✕ ปิด'; closeBtn.style.cssText='padding:8px 16px;background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;cursor:pointer';

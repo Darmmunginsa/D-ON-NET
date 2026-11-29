@@ -529,6 +529,8 @@ function writeFinanceTaxFields(name,id,fields,create) {
 
 function handle(req) {
   var a = req.action;
+  if(a==='retailReceiptLayout')return retailReceiptLayout(req);
+  if(req.list==='RetailReceiptLayouts'||(req.lists||[]).includes('RetailReceiptLayouts'))throw Error('ใช้เมนูจัดหน้าใบเสร็จ');
   if(a==='inventory')return stockHandle(req);
   if(['StockMoves','StockAccess'].indexOf(req.list)>=0||(req.lists||[]).some(function(n){return ['StockMoves','StockAccess'].indexOf(n)>=0;}))throw Error('ใช้เมนู Stock เพื่ออ่านหรือบันทึกข้อมูลคลัง');
   if(a==='replaceFinanceAttachment')return replaceFinanceAttachment(req);
@@ -1053,5 +1055,29 @@ function stockHandle(req){
     }
     var record={ProductID:product.id,ProductTitle:product.Title,SKU:product.SKU||product.PartNumber||'',Unit:product.Unit||'ชิ้น',Type:req.op,DeltaUnits:delta,BalanceUnits:current+delta,QuoteID:input.quoteId,QuoteTitle:quote?quote.Title:'',Customer:quote?quote.ClientName:'',JobID:input.jobId,Reference:input.reference,Note:input.note,Actor:email,ActorName:String(req._actor.name||email),At:new Date().toISOString(),Request:fingerprint};
     stockWrite('StockMoves',req.requestId,record);record.id=req.requestId;return {ok:true,item:record};
+  }finally{lock.releaseLock();}
+}
+
+// Receipt presentation layouts are separate from approved financial snapshots.
+function retailReceiptLayout(req){
+  var email=stockEmail(req._actor&&req._actor.email),lock=LockService.getScriptLock();if(!email)throw Error('เข้าสู่ระบบก่อน');lock.waitLock(20000);
+  try{
+    var q=listRows('Quotations').find(function(r){return String(r.id)===String(req.quoteId);});if(!q||q.Status==='Cancelled')throw Error('งานไม่พบหรือถูกยกเลิกแล้ว');
+    retailApprovalRepair();
+    var approval=listRows('RetailReceiptApprovals').find(function(r){return String(r.QuoteID)===String(q.id);});
+    var source=listRows('SalesTaxInvoices').find(function(r){return String(r.QuoteID)===String(q.id)&&r.DocumentType==='abbreviated';})||approval;
+    if(!source||!source.Snapshot)throw Error('ไม่พบฉบับต้นทาง');
+    if(!source.DocumentType&&!['pending','approved'].includes(source.Status))throw Error('คำขอถูกยกเลิกหรือไม่อนุมัติแล้ว');
+    if(email!=='admin@dongroups.com'&&email!==stockEmail(q.SaleEmail)&&email!==stockEmail(approval&&approval.ApproverEmail||q.ApproverEmail))throw Error('ไม่มีสิทธิ์จัดหน้าเอกสารนี้');
+    var snapshot=JSON.parse(source.Snapshot),gross=Number(snapshot.totals.gross),old=listRows('RetailReceiptLayouts').find(function(r){return r.id===String(q.id);});
+    if(req.op==='get')return {ok:true,source:source,revision:old?old.Revision:'',layout:old&&Number(old.GrossAmount)===gross&&old.SourceTitle===source.Title?JSON.parse(old.Value):null};
+    if(req.op!=='save')throw Error('ขั้นตอนไม่ถูกต้อง');
+    if(String(req.revision||'')!==String(old&&old.Revision||'')||req.expectedSnapshot!==source.Snapshot)throw Error('เอกสารเปลี่ยนจากที่อื่น กรุณาปิดแล้วเปิดใหม่');
+    var layout=req.layout||{},rows=layout.rows;if(!Array.isArray(rows)||!rows.length||rows.length>150||typeof layout.note!=='string')throw Error('ข้อมูลการจัดหน้าไม่ถูกต้อง');
+    var total=0,items=0;
+    rows.forEach(function(r){if(!r||['item','note','group'].indexOf(r.t||'item')<0)throw Error('ชนิดแถวไม่ถูกต้อง');['name','desc','qty','unit','price','amount','no','pn'].forEach(function(k){if(r[k]!=null&&(!['string','number'].includes(typeof r[k])||String(r[k]).length>10000))throw Error('ข้อมูลแถวยาวเกินไป');});if(!['note','group'].includes(r.t)){var text=String(r.amount==null?'':r.amount).replace(/,/g,'').trim(),amount=Number(text);if(!text||!Number.isFinite(amount)||amount<0||Math.abs(amount*100-Math.round(amount*100))>0.00001)throw Error('จำนวนเงินต้องเป็นเลขไม่ติดลบ ทศนิยมไม่เกิน 2 ตำแหน่ง');total+=Math.round(amount*100);items++;}});
+    if(!items||total!==Math.round(gross*100))throw Error('ยอดรวมรายการต้องตรงกับยอดเอกสารเดิม');
+    var value=JSON.stringify({rows:rows,note:layout.note});if(value.length>45000)throw Error('รายละเอียดการจัดหน้ายาวเกินไป');
+    var revision=_uuid();stockWrite('RetailReceiptLayouts',String(q.id),{Value:value,GrossAmount:gross,SourceTitle:source.Title,Revision:revision,UpdatedBy:email,UpdatedAt:new Date().toISOString()});return {ok:true,revision:revision};
   }finally{lock.releaseLock();}
 }
