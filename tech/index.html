@@ -141,7 +141,7 @@ select.form-control option{background:var(--card)}
   .job-meta{gap:6px}
 }
 </style>
-<link rel="icon" type="image/webp" href="../shared/assets/d-on-net-logo.webp"><link rel="stylesheet" href="../shared/brand.css?v=20261101"><link rel="stylesheet" href="../shared/cyber.css?v=20261101"><link rel="stylesheet" href="../shared/workspace-appearance.css?v=20261103"><link rel="stylesheet" href="route.css?v=aiplan20261103"><link rel="stylesheet" href="reports.css?v=reportfix20261129"><link rel="stylesheet" href="../shared/stock.css?v=stock20261128"></head>
+<link rel="icon" type="image/webp" href="../shared/assets/d-on-net-logo.webp"><link rel="stylesheet" href="../shared/brand.css?v=20261101"><link rel="stylesheet" href="../shared/cyber.css?v=20261101"><link rel="stylesheet" href="../shared/workspace-appearance.css?v=20261103"><link rel="stylesheet" href="route.css?v=aiplan20261103"><link rel="stylesheet" href="reports.css?v=reportfix20261129"><link rel="stylesheet" href="../shared/stock.css?v=stock20261128"><link rel="stylesheet" href="dashboard.css?v=techpro20261129"></head>
 <body class="cyber-app">
 
 <!-- LOGIN -->
@@ -169,25 +169,21 @@ select.form-control option{background:var(--card)}
     </div>
   </div>
 
-  <button class="btn btn-outline" style="margin:10px" onclick="StockPortal.open('tech')">🏬 เบิก / คืน Stock</button><div class="filter-bar">
-    <button class="filter-chip active" data-filter="all" onclick="setFilter('all',this)">ทั้งหมด</button>
-    <button class="filter-chip" data-filter="assigned" onclick="setFilter('assigned',this)">⏳ รอยืนยัน</button>
-    <button class="filter-chip" data-filter="accepted" onclick="setFilter('accepted',this)">✅ ยืนยันแล้ว</button>
-    <button class="filter-chip" data-filter="inprogress" onclick="setFilter('inprogress',this)">🔨 กำลังทำ</button>
-    <button class="filter-chip" data-filter="completed" onclick="setFilter('completed',this)">🏁 เสร็จแล้ว</button>
-    <button class="sync-btn" onclick="loadJobs()">🔄 รีเฟรช</button>
-  </div>
-
-  <button id="report-config-button" class="btn btn-outline" style="margin:10px" hidden onclick="TechReports.settings()">ตั้งค่า Report (Admin)</button>
+<main class="tech-workspace"><section class="tech-hero"><div><div class="tech-eyebrow">TECH WORKSPACE</div><h1>งานของฉัน</h1><p id="tech-today">ติดตามงานหน้างาน รูปภาพ และรายงานบริการ</p></div><div class="tech-hero-actions"><button class="btn tech-stock-button" onclick="StockPortal.open('tech')">🏬 เบิก / คืน Stock</button><button class="btn btn-outline" onclick="loadJobs()">↻ โหลดงานล่าสุด</button><button id="report-config-button" class="btn btn-outline" hidden onclick="TechReports.settings()">ตั้งค่า Report</button></div></section>
+<section class="tech-overview" aria-label="สรุปสถานะงาน"><button class="tech-stat" style="--stat-color:#fbbf24" data-overview-filter="assigned" aria-pressed="false" onclick="setFilter('assigned')"><span class="tech-stat-icon" aria-hidden="true">⏳</span><span><strong id="tech-count-assigned">—</strong><small>รอยืนยัน</small><i>รอช่างตอบรับงาน</i></span></button><button class="tech-stat" style="--stat-color:#60a5fa" data-overview-filter="accepted" aria-pressed="false" onclick="setFilter('accepted')"><span class="tech-stat-icon" aria-hidden="true">✓</span><span><strong id="tech-count-accepted">—</strong><small>ยืนยันแล้ว</small><i>เตรียมเข้าหน้างาน</i></span></button><button class="tech-stat" style="--stat-color:#a78bfa" data-overview-filter="inprogress" aria-pressed="false" onclick="setFilter('inprogress')"><span class="tech-stat-icon" aria-hidden="true">⚒</span><span><strong id="tech-count-inprogress">—</strong><small>กำลังทำ</small><i>งานที่กำลังดำเนินการ</i></span></button><button class="tech-stat" style="--stat-color:#34d399" data-overview-filter="completed" aria-pressed="false" onclick="setFilter('completed')"><span class="tech-stat-icon" aria-hidden="true">✓</span><span><strong id="tech-count-completed">—</strong><small>เสร็จแล้ว</small><i>ตรวจรายงานย้อนหลัง</i></span></button></section>
+<div class="filter-bar"><div class="tech-search-row"><label class="tech-search"><span aria-hidden="true">⌕</span><input id="tech-job-search" type="search" placeholder="ค้นหาเลขใบเสนอราคา ลูกค้า หรือผู้ติดต่อ..." aria-label="ค้นหางาน" oninput="renderJobList()"></label></div><div class="tech-chip-row"><button class="filter-chip active" data-filter="all" onclick="setFilter('all',this)">ทั้งหมด <b id="tech-chip-all">0</b></button><button class="filter-chip" data-filter="assigned" onclick="setFilter('assigned',this)">รอยืนยัน <b id="tech-chip-assigned">0</b></button><button class="filter-chip" data-filter="accepted" onclick="setFilter('accepted',this)">ยืนยันแล้ว <b id="tech-chip-accepted">0</b></button><button class="filter-chip" data-filter="inprogress" onclick="setFilter('inprogress',this)">กำลังทำ <b id="tech-chip-inprogress">0</b></button><button class="filter-chip" data-filter="completed" onclick="setFilter('completed',this)">เสร็จแล้ว <b id="tech-chip-completed">0</b></button></div></div>
+<div class="tech-list-heading" id="tech-list-heading"><h2>รายการงาน</h2><p id="tech-shown-count"></p></div>
   <div class="job-list" id="job-list">
     <div class="loading-screen" style="min-height:200px">
       <div class="spinner"></div> กำลังโหลด...
     </div>
   </div>
+</main>
 </div>
 
 <div id="toast"></div>
 
+<script src="dashboard-core.js?v=techpro20261129"></script>
 <script src="../shared/gateway-client.js?v=idle4h20261112"></script>
 <script>
 // ── CONFIG — Google backend (Apps Script + Sheets/Drive) + Google Sign-In ──
@@ -337,21 +333,25 @@ async function loadJobs() {
 // ── RENDER ───────────────────────────────────────────────────────────────────
 function setFilter(f, el) {
   currentFilter = f;
-  document.querySelectorAll('.filter-bar .filter-chip').forEach(c => c.classList.remove('active'));
-  el.classList.add('active');
+  document.querySelectorAll('.filter-bar .filter-chip').forEach(c => c.classList.toggle('active',c.dataset.filter===f));
+  const jobsTab=document.getElementById('jobs-tab');
+  if(jobsTab&&jobsTab.getAttribute('aria-pressed')!=='true')jobsTab.click();
   renderJobList();
 }
 
 function renderJobList() {
   if(typeof TechRoute!=='undefined')TechRoute.refreshJobs();
   const list = document.getElementById('job-list');
-  const filtered = currentFilter === 'all'
-    ? allJobs
-    : allJobs.filter(j => j.job.status === currentFilter);
+  const search=document.getElementById('tech-job-search')?.value||'';
+  const filtered=TechDashboard.filter(allJobs,currentFilter,search),counts=TechDashboard.counts(allJobs);
+  for(const key of ['all','assigned','accepted','inprogress','completed']){const stat=document.getElementById('tech-count-'+key),chip=document.getElementById('tech-chip-'+key);if(stat)stat.textContent=counts[key];if(chip)chip.textContent=counts[key];}
+  document.querySelectorAll('[data-overview-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.overviewFilter===currentFilter)));
+  const today=document.getElementById('tech-today');if(today)today.textContent=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'long'}).format(new Date())+' · งานที่ได้รับมอบหมาย '+allJobs.length+' งาน';
+  const summary=document.getElementById('tech-shown-count');if(summary)summary.textContent='แสดง '+filtered.length+' จาก '+allJobs.length+' งาน'+(search?' · ตามคำค้นหา':'');
 
   if (!filtered.length) {
     list.innerHTML = '<div class="empty-state"><div class="icon">🔧</div><div>' +
-      (allJobs.length === 0 ? 'ยังไม่มีงานที่ได้รับมอบหมาย' : 'ไม่มีงานในหมวดนี้') + '</div></div>';
+      (allJobs.length === 0 ? 'ยังไม่มีงานที่ได้รับมอบหมาย' : search?'ไม่พบงานที่ตรงกับคำค้นหาและสถานะที่เลือก':'ไม่มีงานในสถานะนี้') + '</div></div>';
     return;
   }
   list.innerHTML = filtered.map(item => renderJobCard(item)).join('');
@@ -363,31 +363,9 @@ function renderJobCard(item) {
   const st = TECH_STATUS[job.status] || TECH_STATUS.assigned;
   const badge = `<span class="job-badge" style="background:${st.color}22;color:${st.color}">${st.icon} ${st.label}</span>`;
 
-  const sched = job.scheduledAt ? '📅 ' + fmtDT(job.scheduledAt) : '';
-  const contact = (job.contactName||job.contactPhone) ?
-    '👤 ' + [job.contactName, job.contactPhone].filter(Boolean).join(' ') : '';
-
-  const expTotal = (job.expenses||[]).reduce((s,e) => s + (parseFloat(e.amount)||0), 0);
-
-  return `<div class="job-card" id="card-${job.id}">
-    <div class="job-header" onclick="toggleCard('${job.id}')">
-      <div class="job-icon">${st.icon}</div>
-      <div class="job-info">
-        <div class="job-quote-id">${quoteTitle}</div>
-        <div class="job-customer">${customer || '(ไม่มีชื่อลูกค้า)'}</div>
-        <div class="job-meta">
-          ${badge}
-          ${sched ? '<span>'+sched+'</span>' : ''}
-          ${contact ? '<span>'+contact+'</span>' : ''}
-          ${expTotal > 0 ? '<span>💰 '+fmtMoney(expTotal)+'</span>' : ''}
-        </div>
-      </div>
-      <div class="job-expand-icon">▼</div>
-    </div>
-    <div class="job-body" style="display:none">
-      ${renderJobBody(item)}
-    </div>
-  </div>`;
+  const E=TechDashboard.escape,sched=job.scheduledAt?fmtDT(job.scheduledAt):'ยังไม่กำหนดวันนัด',contact=[job.contactName,job.contactPhone].filter(Boolean).join(' · ')||'ยังไม่ระบุผู้ติดต่อ';
+  const expTotal=(job.expenses||[]).reduce((sum,e)=>sum+(parseFloat(e.amount)||0),0),photoCount=jobPhotoUrls(job).length;
+  return `<div class="job-card" id="card-${E(job.id)}"><div class="job-header" role="button" tabindex="0" aria-expanded="false" aria-label="เปิดรายละเอียดงาน ${E(quoteTitle)}" onclick="toggleCard('${E(job.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleCard('${E(job.id)}')}"><div class="job-icon">${st.icon}</div><div class="job-info"><div class="tech-job-topline"><div class="job-quote-id">${E(quoteTitle)}</div>${badge}</div><div class="job-customer">${E(customer||'(ไม่มีชื่อลูกค้า)')}</div><div class="job-meta"><span>▦ &nbsp;${E(sched)}</span><span>♙ &nbsp;${E(contact)}</span></div><div class="tech-card-bottom"><span>รูปหน้างาน ${photoCount} รูป</span>${expTotal>0?'<span>ค่าใช้จ่าย '+E(fmtMoney(expTotal))+'</span>':''}<span class="tech-card-open">ดูรายละเอียด / Report ↗</span></div></div><div class="job-expand-icon" aria-hidden="true">⌄</div></div><div class="job-body" style="display:none">${renderJobBody(item)}</div></div>`;
 }
 
 function renderJobBody(item) {
@@ -524,11 +502,11 @@ function toggleCard(jobId) {
   const isExp = card.classList.contains('expanded');
   // collapse all
   document.querySelectorAll('.job-card.expanded').forEach(c => {
-    c.classList.remove('expanded');
+    c.classList.remove('expanded');c.querySelector('.job-header')?.setAttribute('aria-expanded','false');
     c.querySelector('.job-body').style.display = 'none';
   });
   if (!isExp) {
-    card.classList.add('expanded');
+    card.classList.add('expanded');card.querySelector('.job-header')?.setAttribute('aria-expanded','true');
     card.querySelector('.job-body').style.display = 'flex';
     _expandedJobId = jobId;     // remember which card is open
   } else {
@@ -541,7 +519,7 @@ function restoreExpanded() {
   if (!_expandedJobId) return;
   const card = document.getElementById('card-'+_expandedJobId);
   if (card) {
-    card.classList.add('expanded');
+    card.classList.add('expanded');card.querySelector('.job-header')?.setAttribute('aria-expanded','true');
     const body = card.querySelector('.job-body');
     if (body) body.style.display = 'flex';
   }
@@ -985,5 +963,5 @@ function toast(msg, type='info') {
 </script>
 <script src="../shared/donnet-report.js?v=strings44_20261115"></script><script src="../salepro/js/pages/datetime-picker.js?v=dtpall20261107"></script><script src="reports.js?v=serialphotos20261129"></script>
 <script src="../shared/tech-document-preview.js?v=gallery20261115"></script>
-<script src="../shared/workspace-appearance.js?v=20261103"></script><script src="../shared/tech-route.js?v=20261103"></script><script src="route.js?v=aiplan20261103"></script><script src="../shared/stock.js?v=stock20261128"></script></body>
+<script src="../shared/workspace-appearance.js?v=20261103"></script><script src="../shared/tech-route.js?v=20261103"></script><script src="route.js?v=techpro20261129"></script><script src="../shared/stock.js?v=stock20261128"></script></body>
 </html>
