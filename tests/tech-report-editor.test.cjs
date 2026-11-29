@@ -26,3 +26,12 @@ for(const status of ['draft','signed'])test('zero new drafts opens existing '+st
 test('no-progress batch response stops instead of repeatedly creating or clearing reports',async()=>{
  const r=runtime();r.api._test.set({item:r.item});let calls=0;r.c._call=async()=>{calls++;return {created:[],existing:[],remaining:1};};await r.api._test.prepareServiceDrafts();assert.equal(calls,1);assert.ok(r.api._test.get().report);assert.match(r.message.textContent,/แบบฟอร์มยังอยู่/);
 });
+
+
+test('typing partial or corrected service serial retains chosen photos and uses general photos until a group matches',()=>{
+ const r=runtime();r.api._test.set({item:r.item});r.api._test.createLocalReport('service');
+ r.api._test.get().report.photos=['https://example.com/general.jpg'];
+ for(const value of ['S','SN','SN00','SN001','TYPO','']){r.api._test.setReportSerial(value);assert.equal(r.api._test.get().report.photos[0],'https://example.com/general.jpg');assert.ok(r.photos.innerHTML.includes('checked'));}
+ r.api._test.setReportSerial('SN001');assert.deepEqual(Array.from(r.api._test.reportPhotoCandidates(r.item.job)),['https://example.com/a.jpg']);
+ r.api._test.setReportSerial('UNKNOWN');assert.deepEqual(Array.from(r.api._test.reportPhotoCandidates(r.item.job)),['https://example.com/general.jpg']);
+});

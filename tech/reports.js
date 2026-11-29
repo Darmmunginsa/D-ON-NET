@@ -16,7 +16,7 @@ const TechReports=(()=>{
   const notice=m=>{const e=document.getElementById('report-message');if(e)e.textContent=m;else toast(m,'error');};
   function close(){if(busy)return;if(dirty&&!confirm('ยังมีข้อมูลไม่บันทึก ต้องการปิดรายงานหรือไม่?'))return;document.getElementById('tech-report-modal')?.remove();item=null;report=null;meta=null;dirty=false;}
   function mount(){document.getElementById('tech-report-modal')?.remove();const el=document.createElement('div');el.id='tech-report-modal';el.className='sr-overlay';el.innerHTML='<div class="sr-dialog"><header><h2>รายงานบริการอิเล็กทรอนิกส์</h2><button type="button" id="sr-reference-toggle" aria-expanded="false" onclick="TechReports.toggleReference()">☰ รายการ / รูปหน้างาน</button><button type="button" onclick="TechReports.close()">✕ ปิด</button></header><div id="sr-progress" class="sr-progress" role="status" aria-live="polite" hidden><span></span><progress max="100" aria-label="ความคืบหน้าการโหลดและบันทึก Report"></progress></div><div id="report-message" role="status"></div><div id="report-workspace"></div></div>';document.body.append(el);}
-  function reportPhotoCandidates(job,current=report){return !current||current.type==='general'?jobPhotoUrls(job):jobPhotosForSerial(job,current.fields.serial);}
+  function reportPhotoCandidates(job,current=report){if(!current||current.type==='general')return jobPhotoUrls(job);const matched=jobPhotosForSerial(job,current.fields.serial);return matched.length?matched:jobPhotosForSerial(job,'');}
   async function toggleReference(){
     const root=document.getElementById('tech-report-modal');if(!root||!item)return;
     let drawer=root.querySelector('#sr-reference');
@@ -24,7 +24,7 @@ const TechReports=(()=>{
     drawer=document.createElement('aside');drawer.id='sr-reference';drawer.className='sr-reference';drawer.setAttribute('aria-label','ข้อมูลอ้างอิงจาก SalePro และรูปหน้างาน');root.append(drawer);root.classList.add('sr-reference-open');root.querySelector('#sr-reference-toggle').setAttribute('aria-expanded','true');
     const current=item;const selected=report?.equipmentSource?.id;
     const entries=(item.ds.expiries||[]).filter(e=>!selected||String(e.id)===String(selected));
-    const photos=reportPhotoCandidates(item.job);
+    const photos=jobPhotoUrls(item.job);
     drawer.innerHTML='<header><b>ข้อมูลอ้างอิงหน้างาน</b><button type="button" onclick="TechReports.toggleReference()">✕ ปิด</button></header><p>'+E(item.quoteTitle)+'<br>'+E(item.customer)+'</p><h3>Serial / รายละเอียดจาก SalePro</h3>'+entries.map(e=>'<article><b>'+E(e.name)+'</b><p>S/N: '+E(e.serial||'—')+'</p><div class="sr-reference-detail">'+E(e.sourceDetail||e.note||'ไม่มีรายละเอียดเพิ่มเติม')+'</div></article>').join('')+'<h3>รายการในใบเสนอราคา</h3><div id="sr-reference-items"><label>กำลังโหลดรายละเอียด...<progress aria-label="กำลังโหลดรายละเอียดรายการ"></progress></label></div><h3>รูปหน้างาน ('+photos.length+')</h3><p>กดรูปเพื่อเปิดดูขนาดใหญ่</p><div class="sr-reference-photos">'+photos.map((u,i)=>'<a href="'+E(u)+'" target="_blank" rel="noopener" data-tech-preview="image" data-preview-name="รูปหน้างาน '+(i+1)+'"><img loading="lazy" src="'+E(_driveThumb(u))+'" alt="รูปหน้างาน '+(i+1)+'"><span>รูป '+(i+1)+'</span></a>').join('')+'</div>';
     const photoGrid=drawer.querySelector('.sr-reference-photos');
     photoGrid.dataset.photoJob=String(current.job.id);
@@ -134,7 +134,7 @@ const TechReports=(()=>{
       '<label class="sr-photo-option"><img loading="lazy" src="'+E(_driveThumb(url))+'" alt="รูปหน้างาน '+(index+1)+'"><span><input type="checkbox" data-report-photo="'+index+'" '+(report.photos.includes(url)?'checked':'')+'> รูป '+(index+1)+'</span></label>'
     ).join('')+'</div>'+(!photos.length?'<p>ยังไม่มีรูปในกลุ่มนี้</p>':'');
     if(locked&&photos.length)area.insertAdjacentHTML('beforeend','<p>หากต้องการเอารูปออกจากฉบับที่เซ็นแล้ว ให้กดสร้างฉบับแก้ไข</p>');
-    if(!locked&&photos.length)area.insertAdjacentHTML('beforeend','<p>เอาเครื่องหมายออกเพื่อนำรูปออกจาก Draft แล้วกดบันทึก</p>');
+    if(!locked&&photos.length)area.insertAdjacentHTML('beforeend','<p>รูปที่เลือกไว้จะคงอยู่เมื่อแก้ Serial · เอาเครื่องหมายออกเพื่อนำรูปออกจาก Draft แล้วกดบันทึก</p>');
     area.querySelectorAll('[data-report-photo]').forEach(input=>{
       input.disabled=locked;
       input.onchange=()=>{
@@ -146,15 +146,9 @@ const TechReports=(()=>{
     });
   }
   function setReportSerial(value){
-    if(DonnetReport.serial(report.fields.serial)!==DonnetReport.serial(value)){
-      if(report.type==='service'){const available=jobPhotosForSerial(item.job,value);report.photos=report.photos.filter(url=>available.includes(url));}
-      report.fields.serial=value;
-      const drawer=document.getElementById('sr-reference');
-      if(drawer&&!drawer.hidden){drawer.remove();toggleReference();}
-    }
     report.fields.serial=value;
-    renderReportPhotos();
-    markDirty();
+    // Editing a serial must not clear chosen photos or rebuild the reference drawer.
+    renderReportPhotos();markDirty();
   }
   function selectEquipment(id){const e=equipment.find(x=>x.id===id);if(!e){delete report.equipmentSource;return;}report.equipmentSource={id:e.id,serial:e.serial};setReportSerial(e.serial||'');}
   function bindHistory(host){const brand=host.querySelector('#sr-brand-profile');if(brand)brand.onchange=()=>{if(busy||meta?.status==='signed')return;selectedProfile=brand.value;if(report){report.brandingProfileId=selectedProfile;report.branding=Object.assign({},DonnetReport.defaults,selectedProfile?profiles.find(p=>p.id===selectedProfile).branding:config);markDirty();}};host.querySelectorAll('[data-load-report]').forEach(b=>b.onclick=()=>load(b.dataset.loadReport));}
