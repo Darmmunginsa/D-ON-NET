@@ -27,6 +27,9 @@ runtime=runtime.replaceAll('เตือนฉัน — สร้างนั�
 runtime=runtime.replace('a=r?_y(r):[];if(!r?.due||a.length===0)','a=[h];if(!r?.due)').replace('ต้องมีผู้รับผิดชอบหรือผู้ติดตามสถานะ และวันกำหนดก่อน จึงส่งเข้า Calendar ได้','กำหนดวันให้งานย่อยก่อนบันทึก Google Calendar').replace(',s=a.join(` และ `),c=_e().map',',s=`Google ส่วนตัว`,c=_e().map');
 runtime=runtime.replace('`ส่งเข้า Calendar ของ${t.assignee?`ผู้รับผิดชอบ`:``}${t.assignee&&t.follower?`และ`:``}${t.follower?`ผู้ติดตามสถานะ`:``}`','`บันทึกใน Google Calendar ส่วนตัว`');
 runtime=runtime.replace('v&&!t.done&&t.id&&t.due&&c.length>0','v&&!t.done&&t.id&&t.due').replace('title:`ส่งถึง: ${c.join(`, `)}`','title:`บันทึก Google Calendar ส่วนตัว`').replaceAll('อัปเดตนัดใน Calendar (รายชื่อเปลี่ยน)','อัปเดต Google Calendar ส่วนตัว').replaceAll('อัปเดตนัดใน Calendar','อัปเดต Google Calendar ส่วนตัว').replaceAll('children:`อนุญาตสิทธิ์ปฏิทิน`','children:`ไปปุ่มอนุญาตด้านบน`');
+runtime=runtime.replace('makeTitle:o,onCreatePrefix:s}){let c=','makeTitle:o,onCreatePrefix:s}){let donnetCreateRef=(0,q.useRef)(!1);let c=');
+runtime=runtime.replace('async function ee(e){if(e.preventDefault(),!(!N||w)){T(!0);','async function ee(e){if(e.preventDefault(),!(!N||w||donnetCreateRef.current)){donnetCreateRef.current=!0;T(!0);');
+runtime=runtime.replace('try{await n(v,f.trim(),A,j),r()}catch(e){vb.getState().addToast(`error`,e.message)}finally{T(!1)}','try{await n(v,f.trim(),A,j),r()}catch(e){vb.getState().addToast(`error`,e.message)}finally{donnetCreateRef.current=!1;T(!1)}');
 runtime+=fs.readFileSync(path.join(__dirname,'adapter.inc.js'),'utf8').replace('/* DONNET_BOARD_VIEW */',fs.readFileSync(path.join(__dirname,'board.inc.js'),'utf8'))+'\nexport{f as n,s as t};\n';
 fs.writeFileSync(path.join(__dirname,'clientboard-runtime.js'),runtime);
 fs.copyFileSync(path.join(path.dirname(input),'index-BlDaFQb_.css'),path.join(__dirname,'clientboard.css'));

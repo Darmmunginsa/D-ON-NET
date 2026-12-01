@@ -67,3 +67,9 @@ Writes use stable owner/target-derived event IDs, preventing duplicate inserts a
 API references: https://developers.google.com/workspace/calendar/api/v3/reference/events/insert and https://developers.google.com/workspace/calendar/api/concepts/reminders . No Apps Script deployment is needed for this frontend change. Live consent, enabled Calendar API and actual notification delivery still require testing with the user's Google account after release; no real Google events were created during development.
 
 Validation: 129 focused tests passed. Browser fixtures exercised the real original task popover, read-only rejection, explicit OAuth upgrade, reminder creation, unassigned-task publishing and selected-card publishing using an isolated Google API fixture. Writer tests cover duplicate-safe retries, ETags, foreign-event protection, cancellation and account changes.
+
+## Native form submission fix
+
+The Timeline iframe now grants allow-forms so real button/implicit native submit events can reach React. CSP form-action 'none' and connect-src 'none' remain, so cancelled or unhandled forms cannot navigate or send network requests. The original create dialog also uses a synchronous submission ref to prevent rapid duplicate clicks before React renders the disabled button. Failed saves retain the form and typed content.
+
+Validation: 130 focused tests passed. A headless browser fixture used actual submit-button clicks (including a rapid double click), native requestSubmit, a failed save and retry, and verified one row per successful creation without iframe navigation. Earlier direct dispatchEvent-based tests did not exercise the sandbox's native submission restriction. Frontend-only; no Apps Script deployment is needed.
