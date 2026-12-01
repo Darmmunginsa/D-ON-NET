@@ -1,0 +1,18 @@
+const ClientTimeline=(()=>{'use strict';
+ const targetOrigin=location.protocol==='file:'?'*':location.origin;
+ let frame=null,state=null,nonce='',queue=Promise.resolve(),generation=0,dirty=false;
+ function send(){if(!frame?.contentWindow||!state)return;frame.contentWindow.postMessage({channel:'donnet-timeline',nonce,type:'snapshot',state:{identity:state.identity,ready:state.ready,busy:state.busy,cards:ReferenceModel.cards(state.records,state.identity),lists:ReferenceModel.lists,companyCards:ReferenceModel.company(state.company)}},targetOrigin);}
+ function render(host,next){if(state&&state.identity!==next.identity){generation++;frame=null;host.replaceChildren();}state=next;if(!host.querySelector('iframe[data-client-timeline]')){nonce=crypto.randomUUID();generation++;dirty=false;host.innerHTML='<div class="exact-timeline-status" role="status"></div><iframe data-client-timeline title="Timeline แบบ ClientBoard" src="timeline/index.html#'+nonce+'" sandbox="allow-scripts allow-same-origin allow-popups allow-modals allow-downloads allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>';frame=host.querySelector('iframe');frame.addEventListener('load',send);}host.querySelector('.exact-timeline-status').textContent=next.message||(next.busy?'กำลังบันทึก…':next.loading?'กำลังโหลดแผนส่วนตัว…':'');send();}
+ async function action(message){const {method,args=[]}=message;if(method==='patch'){const [id,revision,fields,activity]=args,record=state.records.find(r=>r.id===id);if(!record||record.revision!==revision)throw Error('รายการเปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');return PersonalPlanner.referenceSave(ReferenceModel.patch(record,fields,state.identity,activity),record);}
+  if(method==='create'){const [listId,title,dates]=args;return PersonalPlanner.referenceCreate({title,kind:listId===3?'discussion':listId===2?'note':'task',status:'todo',priority:'normal',start:ReferenceModel.local(dates?.StartDate),end:ReferenceModel.local(dates?.DueDate),note:'',quoteId:'',checklist:[],clientboard:{ListID:listId}});}
+  if(method==='open'){const [id]=args;return PersonalPlanner.referenceOpen(id);}
+  if(method==='companyBoard'){PersonalPlanner.showBoard();return true;}
+  if(method==='openCompany'){const [id]=args;openDetail(id);return true;}
+  if(method==='refresh'){await PersonalPlanner.refresh();return true;}
+  if(method==='attachment'){return PersonalPlanner.referenceAttachment(...args);}
+  if(method==='moveTask'){return PersonalPlanner.referenceMove(...args);}
+  throw Error('ไม่รองรับคำสั่งนี้');
+ }
+ window.addEventListener('message',event=>{if(event.origin!==(location.protocol==='file:'?'null':location.origin)||event.source!==frame?.contentWindow||event.data?.channel!=='donnet-timeline'||event.data.nonce!==nonce)return;const message=event.data;if(message.type==='dirty'){dirty=message.dirty===true;return;}if(message.type==='ready'){send();return;}if(message.type!=='request'||typeof message.requestId!=='string')return;const target=frame.contentWindow,current=generation;queue=queue.catch(()=>{}).then(async()=>{try{if(current!==generation)throw Error('บัญชีเปลี่ยน กรุณาเปิดรายการใหม่');const result=await action(message);if(current===generation)target.postMessage({channel:'donnet-timeline',nonce,type:'response',requestId:message.requestId,result},targetOrigin);}catch(error){if(current===generation)target.postMessage({channel:'donnet-timeline',nonce,type:'response',requestId:message.requestId,error:error.message},targetOrigin);}});});
+ window.addEventListener('workboard:signout',()=>{generation++;state=null;frame?.remove();frame=null;});window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});return {render,isDirty:()=>dirty};
+})();

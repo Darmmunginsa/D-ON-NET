@@ -1,0 +1,23 @@
+// Rebuild from the user's local supplied ClientBoard artifact; no network or package installation.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const input=process.argv[2]||path.resolve(__dirname,'../../../WindowDrawer/clientboard/assets/index-Db-Rd_hg.js'),source=fs.readFileSync(input,'utf8'),at=source.lastIndexOf('bf.initialize().then');
+if(at<0)throw Error('ClientBoard startup signature changed; review before rebuilding');
+let runtime=source.slice(0,at);
+const originalNoteSave='let O=()=>{r(g),i()}';
+if(!runtime.includes(originalNoteSave))throw Error('ClientBoard note dialog signature changed');
+runtime=runtime.replace('boardTitle:c,onOpenCard:l}){let[u,d]','boardTitle:c,onOpenCard:l}){let[donnetSaving,donnetSetSaving]=(0,q.useState)(!1);let[u,d]');
+runtime=runtime.replace(originalNoteSave,'let O=async()=>{if(donnetSaving)return;donnetSetSaving(!0);try{if(await r(g)!==false)i()}catch(e){vb.getState().addToast(`error`,e.message)}finally{donnetSetSaving(!1)}}');
+runtime=runtime.replace('"data-note-dialog":!0,','"data-note-dialog":!0,inert:donnetSaving,"aria-busy":donnetSaving,');
+const dirtyEffect='(0,q.useEffect)(()=>{window.parent.postMessage({channel:"donnet-timeline",nonce:location.hash.slice(1),type:"dirty",dirty:E},location.protocol==="file:"?"*":location.origin);return()=>window.parent.postMessage({channel:"donnet-timeline",nonce:location.hash.slice(1),type:"dirty",dirty:false},location.protocol==="file:"?"*":location.origin)},[E]);';
+runtime=runtime.replace('let O=async()=>{if(donnetSaving)',dirtyEffect+'let O=async()=>{if(donnetSaving)');
+runtime=runtime.replace('D=(0,q.useCallback)(()=>{E&&!window.confirm','D=(0,q.useCallback)(()=>{if(donnetSaving)return;E&&!window.confirm');
+runtime=runtime.replace('||i()},[E,i]);','||i()},[E,i,donnetSaving]);');
+runtime=runtime.replace('onClick:O,className:', 'onClick:O,disabled:donnetSaving,className:');
+const originalHandler='async function on(e,t){let n=t.trim();n!==kz(e)&&($w.setState({error:null}),await V(e.id,{PlanNote:n}),$w.getState().error&&vb.getState().addToast(`error`,`บันทึกโน้ตไม่สำเร็จ — ต้องมีคอลัมน์ PlanNote (Multiple lines of text) ใน PB_Cards`))}';
+if(!runtime.includes(originalHandler))throw Error('ClientBoard note save signature changed');
+runtime=runtime.replace(originalHandler,'async function on(e,t){let n=t.trim();if(n===kz(e))return true;$w.setState({error:null});let result=await V(e.id,{PlanNote:n});return result!==false&&!$w.getState().error}');
+runtime+=fs.readFileSync(path.join(__dirname,'adapter.inc.js'),'utf8')+'\nexport{f as n,s as t};\n';
+fs.writeFileSync(path.join(__dirname,'clientboard-runtime.js'),runtime);
+fs.copyFileSync(path.join(path.dirname(input),'index-BlDaFQb_.css'),path.join(__dirname,'clientboard.css'));
+fs.writeFileSync(path.join(__dirname,'jszip.min-C1Qep8o3.js'),fs.readFileSync(path.join(path.dirname(input),'jszip.min-C1Qep8o3.js'),'utf8').replace('./index-Db-Rd_hg.js','./clientboard-runtime.js'));
+fs.writeFileSync(path.join(__dirname,'source-hash.txt'),crypto.createHash('sha256').update(source).digest('hex')+'  supplied index-Db-Rd_hg.js\n');
