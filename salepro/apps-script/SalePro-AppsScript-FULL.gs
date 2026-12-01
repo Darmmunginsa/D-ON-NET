@@ -1102,26 +1102,29 @@ function plannerValidate(input) {
   if(input.status==='done'&&checklist.some(function(c){return !c.done;}))throw Error('ทำงานย่อยให้ครบก่อนปิดงาน');
   var quoteId=trim(input.quoteId||'',80);if(quoteId&&!listRows('Quotations').some(function(q){return String(q.id)===quoteId;}))throw Error('ไม่พบใบเสนอราคาที่เลือก');
   var clientboard={},extra=input.clientboard||{};
-  ['ListID','Order'].forEach(function(k){if(extra[k]!=null){if(!Number.isFinite(extra[k])||Math.abs(extra[k])>1000000000||(k==='ListID'&&(!Number.isInteger(extra[k])||extra[k]<1||extra[k]>3)))throw Error('ลำดับคอลัมน์ไม่ถูกต้อง');clientboard[k]=extra[k];}});
+  ['ListID','Order'].forEach(function(k){if(extra[k]!=null){if(!Number.isFinite(extra[k])||Math.abs(extra[k])>1000000000||(k==='ListID'&&(!Number.isInteger(extra[k])||extra[k]<1||extra[k]>1000000000)))throw Error('ลำดับคอลัมน์ไม่ถูกต้อง');clientboard[k]=extra[k];}});
   if(extra.BarColor!=null){if(extra.BarColor!==''&&!/^#[0-9a-f]{6}$/i.test(extra.BarColor))throw Error('สีไม่ถูกต้อง');clientboard.BarColor=extra.BarColor;}
-  ['Flow','Checklist','Activity','Brief','Comments'].forEach(function(k){if(extra[k]!=null){if(typeof extra[k]!=='string'||extra[k].length>24000)throw Error('รายละเอียด Timeline ยาวเกินกำหนด');if(k!=='Brief')JSON.parse(extra[k]);clientboard[k]=extra[k];}});
+  ['Flow','Checklist','Activity','Brief','Comments','Config','Description','Labels','Priority','Status','CardType','Cover','LinkedCards','Solution','Members','ClosedAt','ClosedDate','CreatedByEmail','DateFields'].forEach(function(k){if(extra[k]!=null){if(typeof extra[k]!=='string'||extra[k].length>24000)throw Error('รายละเอียด Timeline ยาวเกินกำหนด');if(['Flow','Checklist','Activity','Comments','Config','Solution','DateFields'].indexOf(k)>=0&&extra[k]!=='')JSON.parse(extra[k]);clientboard[k]=extra[k];}});
+  if(extra.Archived!=null){if(typeof extra.Archived!=='boolean')throw Error('สถานะเก็บถาวรไม่ถูกต้อง');clientboard.Archived=extra.Archived;}
+  if(clientboard.Config){var cfg=JSON.parse(clientboard.Config),listIds={};if(!cfg||!Array.isArray(cfg.lists)||cfg.lists.length<1||cfg.lists.length>30)throw Error('คอลัมน์ต้องมี 1–30 คอลัมน์');if(cfg.title!=null&&(typeof cfg.title!=='string'||!cfg.title.trim()||cfg.title.length>120))throw Error('ชื่อ Board ไม่ถูกต้อง');cfg.lists.forEach(function(l){if(!Number.isSafeInteger(l.id)||l.id<1||l.id>1000000000||listIds[l.id]||typeof l.Title!=='string'||!l.Title.trim()||l.Title.length>120||!Number.isFinite(l.Order)||Math.abs(l.Order)>1000000000)throw Error('ข้อมูลคอลัมน์ไม่ถูกต้อง');listIds[l.id]=true;});}
   return {title:title,note:note,start:start,end:end,kind:input.kind,status:input.status,priority:input.priority,quoteId:quoteId,checklist:checklist,clientboard:clientboard};
 }
 function personalPlanner(req) {
   var email=String(req._actor&&req._actor.email||'').trim().toLowerCase();if(!email||!/@dongroups\.com$/.test(email))throw Error('เข้าสู่ระบบก่อนใช้งาน');
-  if(req.op==='capabilities')return {ok:true,version:1,clientboardVersion:2,privateByOwner:true};
+  if(req.op==='capabilities')return {ok:true,version:1,clientboardVersion:2,boardVersion:1,privateByOwner:true};
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try {
     var rows=listRows('WorkboardPersonal'),owned=rows.filter(function(r){return String(r.OwnerEmail).toLowerCase()===email;});
     function result(r){return {id:r.id,revision:Number(r.Revision),updatedAt:r.UpdatedAt,value:JSON.parse(r.Value)};}
-    if(req.op==='list')return {ok:true,version:1,clientboardVersion:2,items:owned.filter(function(r){return r.Deleted!=='true';}).map(result)};
-    if(['save','delete','upload','removeAttachment','moveTask'].indexOf(req.op)<0)throw Error('คำสั่งวางแผนไม่ถูกต้อง');
+    if(req.op==='list')return {ok:true,version:1,clientboardVersion:2,boardVersion:1,items:owned.filter(function(r){return r.Deleted!=='true';}).map(result)};
+    if(['save','delete','upload','removeAttachment','removeComment','moveTask','linkCards'].indexOf(req.op)<0)throw Error('คำสั่งวางแผนไม่ถูกต้อง');
     if(!/^[\w-]{1,80}$/.test(req.id||''))throw Error('รหัสรายการไม่ถูกต้อง');
     var old=rows.filter(function(r){return String(r.id)===req.id;})[0];
     if(old&&String(old.OwnerEmail).toLowerCase()!==email)throw Error('ไม่พบรายการส่วนตัวนี้');
     if(!Number.isSafeInteger(req.revision)||req.revision<0)throw Error('เวอร์ชันไม่ถูกต้อง');
     if(req.op==='moveTask')return plannerMoveTask(req,old,rows,email);
-    if(req.op==='upload'||req.op==='removeAttachment')return plannerAttachment(req,old,email);
+    if(req.op==='linkCards')return plannerLinkCards(req,old,rows,email);
+    if(['upload','removeAttachment','removeComment'].indexOf(req.op)>=0)return plannerAttachment(req,old,email);
     if(req.op==='delete'){
       if(!old||old.Deleted==='true')return {ok:true,deleted:true};
       if(Number(old.Revision)!==req.revision)throw Error('รายการเปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');
@@ -1133,7 +1136,17 @@ function personalPlanner(req) {
     if(old&&old.Deleted==='true')throw Error('รายการนี้ถูกลบแล้ว กรุณาโหลดล่าสุด');
     var value=plannerValidate(req.value),previous=old?JSON.parse(old.Value):{};
     if(req.value.clientboard==null&&previous.clientboard)value.clientboard=previous.clientboard;
-    value.attachments=previous.attachments||[];
+    value.attachments=previous.attachments||[];if(value.status==='done'&&previous.status!=='done')value.clientboard.ClosedDate=new Date().toISOString();if(value.status!=='done'&&previous.status==='done')value.clientboard.ClosedDate='';
+    var configs=owned.filter(function(r){if(r.Deleted==='true')return false;try{return !!JSON.parse(r.Value).clientboard.Config;}catch(_){return false;}});
+    if(value.clientboard.Config){
+      if(configs.some(function(r){return r.id!==req.id;}))throw Error('การตั้งค่า Board เปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');
+      var listIds=JSON.parse(value.clientboard.Config).lists.map(function(l){return l.id;});
+      if(owned.some(function(r){if(r.id===req.id||r.Deleted==='true')return false;var v=JSON.parse(r.Value);if(v.clientboard&&v.clientboard.Config)return false;var id=v.clientboard&&v.clientboard.ListID||({note:2,discussion:3}[v.kind]||1);return listIds.indexOf(id)<0;}))throw Error('ยังมีการ์ดในคอลัมน์ที่จะลบ กรุณาโหลดล่าสุดและย้ายการ์ดก่อน');
+    }else{
+      var available=configs.length?JSON.parse(JSON.parse(configs[0].Value).clientboard.Config).lists.map(function(l){return l.id;}):[1,2,3];
+      if(value.clientboard.ListID!=null&&available.indexOf(value.clientboard.ListID)<0)throw Error('คอลัมน์นี้ถูกลบแล้ว กรุณาโหลดล่าสุด');
+      if(value.clientboard.ListID==null&&available.indexOf(({note:2,discussion:3}[value.kind]||1))<0)value.clientboard.ListID=available[0];
+    }
     var serialized=JSON.stringify(value);if(serialized.length>45000)throw Error('รายละเอียดรายการยาวเกินกำหนด กรุณาแบ่งเป็นหลายการ์ด');
     // A lost response can be retried with the same ID/revision without duplicating a task.
     if(old&&Number(old.Revision)===req.revision+1&&old.Value===serialized)return {ok:true,item:result(old),replayed:true};
@@ -1164,23 +1177,47 @@ function plannerMoveTask(req,from,rows,email){
 function plannerAttachment(req,old,email){
   if(!old||old.Deleted==='true')throw Error('ไม่พบรายการส่วนตัวนี้');
   var value=JSON.parse(old.Value),files=value.attachments||[],existing=files.filter(function(f){return f.id===req.uploadId;})[0];
+  if(req.op==='removeComment'){
+    if(!/^[\w-]{1,80}$/.test(String(req.commentId||'')))throw Error('รหัสความคิดเห็นไม่ถูกต้อง');
+    if(!JSON.parse(value.clientboard&&value.clientboard.Comments||'[]').some(function(c){return String(c.id)===String(req.commentId);}))return {ok:true,item:{id:old.id,revision:Number(old.Revision),updatedAt:old.UpdatedAt,value:value}};
+  }
   if(req.op==='upload'&&existing)return {ok:true,item:{id:old.id,revision:Number(old.Revision),updatedAt:old.UpdatedAt,value:value},file:existing};
   if(req.op==='removeAttachment'&&!files.some(function(f){return f.id===req.fileId;}))return {ok:true,item:{id:old.id,revision:Number(old.Revision),updatedAt:old.UpdatedAt,value:value}};
   if(Number(old.Revision)!==req.revision)throw Error('รายการเปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');
   var created=null;
   try{
-    if(req.op==='upload'){
+    if(req.op==='removeComment'){
+      var comments=JSON.parse(value.clientboard&&value.clientboard.Comments||'[]');
+      files.filter(function(f){return String(f.commentId)===String(req.commentId);}).forEach(function(f){DriveApp.getFileById(f.fileId).setTrashed(true);});
+      value.attachments=files.filter(function(f){return String(f.commentId)!==String(req.commentId);});value.clientboard=value.clientboard||{};value.clientboard.Comments=JSON.stringify(comments.filter(function(c){return String(c.id)!==String(req.commentId);}));
+    }else if(req.op==='upload'){
       if(files.length>=20||!/^[\w-]{1,80}$/.test(req.uploadId||''))throw Error('แนบได้ไม่เกิน 20 ไฟล์');
       if(typeof req.fileName!=='string'||!req.fileName.trim()||req.fileName.length>180||typeof req.base64!=='string'||req.base64.length>11000000||!/^[-A-Za-z0-9+/]*={0,2}$/.test(req.base64))throw Error('ไฟล์ไม่ถูกต้องหรือใหญ่เกิน 8 MB');
       var bytes=Utilities.base64Decode(req.base64);if(bytes.length===0||bytes.length>8*1024*1024)throw Error('ไฟล์ต้องมีขนาดไม่เกิน 8 MB');
       var props=PropertiesService.getScriptProperties(),folderId=props.getProperty('PLANNER_PRIVATE_FOLDER_ID'),folder;
       if(folderId)folder=DriveApp.getFolderById(folderId);else{folder=DriveApp.createFolder('D On Net · Private Planner');props.setProperty('PLANNER_PRIVATE_FOLDER_ID',folder.getId());}
       var displayName=req.fileName,counter=2;while(files.some(function(f){return f.name===displayName;})){displayName=req.fileName.replace(/(\.[^.]+)?$/,function(ext){return ' ('+(counter++)+')'+ext;});}created=folder.createFile(Utilities.newBlob(bytes,req.mimeType||'application/octet-stream',displayName));created.addViewer(email);
-      existing={id:req.uploadId,fileId:created.getId(),name:displayName,url:created.getUrl(),at:new Date().toISOString()};value.attachments=files.concat(existing);
+      if(req.commentId!=null&&!JSON.parse(value.clientboard&&value.clientboard.Comments||'[]').some(function(c){return String(c.id)===String(req.commentId);}))throw Error('ไม่พบความคิดเห็น');
+      existing={id:req.uploadId,fileId:created.getId(),name:displayName,url:created.getUrl(),at:new Date().toISOString()};if(req.commentId!=null)existing.commentId=String(req.commentId);value.attachments=files.concat(existing);
     }else{var file=files.filter(function(f){return f.id===req.fileId;})[0];DriveApp.getFileById(file.fileId).setTrashed(true);value.attachments=files.filter(function(f){return f.id!==req.fileId;});}
     value.clientboard=value.clientboard||{};var history=JSON.parse(value.clientboard.Activity||'[]');history.push({at:new Date().toISOString(),by:email,type:req.op==='upload'?'file-upload':'file-delete',text:req.op==='upload'?'แนบไฟล์ '+existing.name:'ลบไฟล์แนบ'});value.clientboard.Activity=JSON.stringify(history.slice(-50));var serialized=JSON.stringify(value);if(serialized.length>45000)throw Error('รายละเอียดรายการยาวเกินกำหนด');
     var sh=_sheet('WorkboardPersonal'),hdr=_ensureCols(sh,[ID_COL,'OwnerEmail','Revision','Value','UpdatedAt']),idx=_findRowIndex(sh,old.id),record={OwnerEmail:email,Revision:String(Number(old.Revision)+1),Value:serialized,UpdatedAt:new Date().toISOString()};record[ID_COL]=old.id;
     sh.getRange(idx,1,1,hdr.length).setNumberFormat('@').setValues([hdr.map(function(k){return record[k]==null?'':record[k];})]);
     return {ok:true,item:{id:old.id,revision:Number(record.Revision),updatedAt:record.UpdatedAt,value:value},file:existing};
   }catch(error){if(created)try{created.setTrashed(true);}catch(_){}throw error;}
+}
+function plannerLinkCards(req,from,rows,email){
+  var to=rows.filter(function(r){return r.id===req.toId;})[0];
+  if(!from||!to||from.id===to.id||from.Deleted==='true'||to.Deleted==='true'||String(to.OwnerEmail).toLowerCase()!==email)throw Error('ไม่พบการ์ดส่วนตัว');
+  if(!Number.isSafeInteger(req.fromNumber)||!Number.isSafeInteger(req.toNumber)||req.fromNumber<1||req.toNumber<1||req.fromNumber>1000000000||req.toNumber>1000000000)throw Error('รหัสการ์ดไม่ถูกต้อง');
+  var a=JSON.parse(from.Value),b=JSON.parse(to.Value);a.clientboard=a.clientboard||{};b.clientboard=b.clientboard||{};
+  var ids=function(v){return String(v||'').split(',').map(Number).filter(function(n){return Number.isSafeInteger(n)&&n>0;});},ai=ids(a.clientboard.LinkedCards),bi=ids(b.clientboard.LinkedCards);
+  function result(r,v){return {id:r.id,revision:Number(r.Revision),updatedAt:r.UpdatedAt,value:v};}
+  if(req.remove?ai.indexOf(req.toNumber)<0&&bi.indexOf(req.fromNumber)<0:ai.indexOf(req.toNumber)>=0&&bi.indexOf(req.fromNumber)>=0)return {ok:true,replayed:true,items:[result(from,a),result(to,b)]};
+  if(Number(from.Revision)!==req.revision||Number(to.Revision)!==req.toRevision)throw Error('รายการเปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');
+  a.clientboard.LinkedCards=(req.remove?ai.filter(function(n){return n!==req.toNumber;}):Array.from(new Set(ai.concat(req.toNumber)))).join(',');
+  b.clientboard.LinkedCards=(req.remove?bi.filter(function(n){return n!==req.fromNumber;}):Array.from(new Set(bi.concat(req.fromNumber)))).join(',');
+  var sh=_sheet('WorkboardPersonal'),hdr=_headers(sh),ar=_findRowIndex(sh,from.id),br=_findRowIndex(sh,to.id),first=Math.min(ar,br),last=Math.max(ar,br),matrix=sh.getRange(first,1,last-first+1,hdr.length).getValues(),updated=new Date().toISOString(),out=[];
+  [[from,a,ar],[to,b,br]].forEach(function(pair){var record={OwnerEmail:email,Revision:String(Number(pair[0].Revision)+1),Value:JSON.stringify(pair[1]),UpdatedAt:updated};if(record.Value.length>45000)throw Error('รายละเอียดการ์ดยาวเกินกำหนด');record[ID_COL]=pair[0].id;matrix[pair[2]-first]=hdr.map(function(k){return record[k]==null?'':record[k];});out.push({id:pair[0].id,revision:Number(record.Revision),updatedAt:updated,value:pair[1]});});
+  sh.getRange(first,1,last-first+1,hdr.length).setNumberFormat('@').setValues(matrix);return {ok:true,items:out};
 }
