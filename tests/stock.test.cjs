@@ -65,7 +65,7 @@ test('completed or cancelled jobs cannot issue more but may return material prev
 });
 
 test('generic write, delete and direct read endpoints cannot bypass protected stock operations',()=>{
- const c=vm.createContext({stockHandle:()=>({ok:true})});vm.runInContext(source.slice(source.indexOf('function handle('),source.indexOf('function _json(')),c);
+ const c=vm.createContext({stockHandle:()=>({ok:true})});vm.runInContext(source.slice(source.indexOf('function plannerProtected('),source.indexOf('function plannerValidate(')),c);vm.runInContext(source.slice(source.indexOf('function handle('),source.indexOf('function _json(')),c);
  for(const action of ['create','update','delete','batchCreate','deleteWhere','list'])for(const list of ['StockMoves','StockAccess'])assert.throws(()=>c.handle({action,list}),/เมนู Stock/);
  assert.throws(()=>c.handle({action:'multiList',lists:['Catalog','StockAccess']}),/เมนู Stock/);
 });
