@@ -6,9 +6,10 @@
  function card(id){const c=$w.getState().cards.find(c=>c.id===id)||snapshot?.archivedCards?.find(c=>c.id===id)||snapshot?.companyCards.find(c=>c.id===id);if(!c)throw Error('ไม่พบการ์ด');return c;}
  let mutationQueue=Promise.resolve();
  function runMutation(operation){const next=mutationQueue.catch(()=>{}).then(operation);mutationQueue=next;return next;}
- function patch(id,fields,activity){if(Object.keys(fields).every(k=>k==='AttachmentCount'))return Promise.resolve(true);return runMutation(async()=>{try{const c=card(id);$w.setState({error:null});if(c.__eventId){if(c.__source==='google')throw Error('นัด Google แก้ไขผ่านปุ่ม เปิดใน Google Calendar');if(!snapshot.scheduleReady)throw Error('ต้อง Deploy Apps Script รุ่นจัดนัดก่อน');await rpc('sourcePatch',[c.__eventId,fields,c.__target]);return true;}await rpc('patch',[c.__privateId,c.__revision,fields,activity]);return true;}catch(error){$w.setState({error:error.message});vb.getState().addToast('error',error.message);throw error;}});}
+ function patch(id,fields,activity){if(Object.keys(fields).every(k=>k==='AttachmentCount'))return Promise.resolve(true);return runMutation(async()=>{try{const c=card(id);$w.setState({error:null});await rpc('patch',[c.__privateId,c.__revision,fields,activity]);return true;}catch(error){$w.setState({error:error.message});vb.getState().addToast('error',error.message);throw error;}});}
  const parsed=(v,f)=>{try{return JSON.parse(v||'')??f;}catch{return f;}};
  Gy=async(id,fields)=>patch(id,fields);
+ yE=async()=>{}; // Independent plans do not send original SharePoint notifications.
  Uy=async id=>id===900001?snapshot.companyCards:[];
  zy=async id=>id===900001?[{id:9001,Title:'งานบริษัท',Order:0}]:snapshot.lists;
  qy=async id=>parsed(card(id).Comments,[]);
