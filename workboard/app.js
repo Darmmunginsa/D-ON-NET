@@ -22,8 +22,8 @@ async function load(){
   const nextCards=W.build(snapshot,SalePaymentCore);const events=SaleProBoard.collect(snapshot,nextCards,WorkCalendar);cards=nextCards;const owner=$('owner').value,owners=[...new Set(cards.flatMap(c=>c.owners))].sort((a,b)=>a.localeCompare(b,'th'));
   $('owner').innerHTML='<option value="">ผู้รับผิดชอบทั้งหมด</option>'+owners.map(n=>'<option value="'+E(n)+'">'+E(n)+'</option>').join('');$('owner').value=owners.includes(owner)?owner:'';
   $('updated').textContent='อัปเดต '+date(new Date().toISOString());render();window.dispatchEvent(new CustomEvent('workboard:source-status',{detail:'อัปเดตงานจากต้นทาง '+date(new Date().toISOString())}));window.dispatchEvent(new CustomEvent('workboard:loaded',{detail:{cards,events}}));
-  if(selected){const updated=cards.find(c=>c.id===selected.id);if(updated){selected=updated;renderDrawer();}else $('detail').close();}
- }catch(error){if(version===generation){window.dispatchEvent(new CustomEvent('workboard:source-status',{detail:'โหลดข้อมูลไม่ครบ: '+error.message+' · ยังคงข้อมูลครั้งก่อน กรุณาโหลดใหม่'}));say('โหลดข้อมูลไม่ครบ: '+error.message+(cards.length?' · ยังคงแสดงข้อมูลจากการโหลดครั้งก่อน':' · กดโหลดข้อมูลล่าสุดเพื่อลองอีกครั้ง'));}}
+  if(selected){const updated=cards.find(c=>c.id===selected.id);if(updated){selected=updated;renderDrawer();}else $('detail').close();}return true;
+ }catch(error){if(version===generation){window.dispatchEvent(new CustomEvent('workboard:source-status',{detail:'โหลดข้อมูลไม่ครบ: '+error.message+' · ยังคงข้อมูลครั้งก่อน กรุณาโหลดใหม่'}));say('โหลดข้อมูลไม่ครบ: '+error.message+(cards.length?' · ยังคงแสดงข้อมูลจากการโหลดครั้งก่อน':' · กดโหลดข้อมูลล่าสุดเพื่อลองอีกครั้ง'));}return false;}
  finally{if(version===generation){loading=false;$('refresh').disabled=false;$('progress').hidden=true;}}
 }
 function openDetail(id){selected=cards.find(c=>c.id===id);if(!selected)return;returnFocus=document.activeElement;tab='overview';renderDrawer();$('detail').showModal();}
@@ -59,3 +59,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 // Keep the connected board current without replacing an unfinished edit.
 function refreshConnected(){if(currentUser&&!document.hidden&&!loading&&!(typeof ClientTimeline!=='undefined'&&ClientTimeline.isDirty()))load();}
 window.addEventListener('focus',refreshConnected);setInterval(refreshConnected,60000);
+
+window.load=load;
+
+window.isWorkboardLoading=()=>loading;
