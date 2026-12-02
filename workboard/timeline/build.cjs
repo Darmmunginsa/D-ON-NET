@@ -30,7 +30,7 @@ runtime=runtime.replace('v&&!t.done&&t.id&&t.due&&c.length>0','v&&!t.done&&t.id&
 runtime=runtime.replace('makeTitle:o,onCreatePrefix:s}){let c=','makeTitle:o,onCreatePrefix:s}){let donnetCreateRef=(0,q.useRef)(!1);let c=');
 runtime=runtime.replace('async function ee(e){if(e.preventDefault(),!(!N||w)){T(!0);','async function ee(e){if(e.preventDefault(),!(!N||w||donnetCreateRef.current)){donnetCreateRef.current=!0;T(!0);');
 runtime=runtime.replace('try{await n(v,f.trim(),A,j),r()}catch(e){vb.getState().addToast(`error`,e.message)}finally{T(!1)}','try{await n(v,f.trim(),A,j),r()}catch(e){vb.getState().addToast(`error`,e.message)}finally{donnetCreateRef.current=!1;T(!1)}');
-runtime+=fs.readFileSync(path.join(__dirname,'adapter.inc.js'),'utf8').replace('/* DONNET_BOARD_VIEW */',fs.readFileSync(path.join(__dirname,'board.inc.js'),'utf8'))+'\nexport{f as n,s as t};\n';
+runtime+=fs.readFileSync(path.join(__dirname,'adapter.inc.js'),'utf8').replace('/* DONNET_BOARD_VIEW */',fs.readFileSync(path.join(__dirname,'board-manager.inc.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'board.inc.js'),'utf8'))+'\nexport{f as n,s as t};\n';
 fs.writeFileSync(path.join(__dirname,'clientboard-runtime.js'),runtime);
 fs.copyFileSync(path.join(path.dirname(input),'index-BlDaFQb_.css'),path.join(__dirname,'clientboard.css'));
 fs.writeFileSync(path.join(__dirname,'jszip.min-C1Qep8o3.js'),fs.readFileSync(path.join(path.dirname(input),'jszip.min-C1Qep8o3.js'),'utf8').replace('./index-Db-Rd_hg.js','./clientboard-runtime.js'));
