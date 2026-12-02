@@ -93,3 +93,11 @@ Task and card publishing now uses the final due date at 09:00 Asia/Bangkok, endi
 Validation: 142 focused tests passed. Browser fixtures verified due-date/time payloads, generated-copy hiding, toggling the whole Google column, restoring visibility, unchanged Google event counts and the existing multi-board lifecycle. Live notifications were not exercised; all Google writes used the isolated fixture.
 
 The display/timing work is frontend-only. This unreleased workspace also contains the multiple-private-Board work above, which still requires the new Apps Script deployment when the combined changes are released.
+
+## Follow-up prospects and custom SalePro columns (2026-12-02)
+
+SalePro now includes protected column 108, เป้าหมายลูกค้า, before the existing seven system columns. It reduces the original SalesProspectEvent_v1_ Settings history with SalePro ProspectsCore and imports only the latest followup stage. Follow-up dates are validated; missing dates stay undated. Contact/phone/area/notes remain available on the independent plan. Viewing or editing a plan never updates the prospect source history.
+
+Users can add owner-private columns (IDs >=1001) from the native Board view. They appear in the same Board and Timeline, support native cards, rename/reorder and empty-column removal. A hidden active personal-board definition stores the fixed eight-column prefix plus extensions; it is excluded from Board home and transfer targets. Server validation preserves fixed IDs/titles/order, forbids duplicate extension definitions and deleting/archiving the extension, checks stale column membership and blocks removal with active or archived private cards or linked plans. Custom columns and plans belong to the current user. Deploy either canonical Apps Script bundle advertising systemColumnsVersion:1 to enable column management.
+
+Validation includes latest-state prospect reduction, missing dates, unchanged sources, reserved-column guards, owner-private extension projection and stale nonempty deletion rejection. An isolated headless browser exercised actual column/card buttons and pointer dragging into a protected system-column drop target; only private test records changed.

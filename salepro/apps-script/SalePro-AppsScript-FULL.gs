@@ -1111,13 +1111,13 @@ function plannerValidate(input) {
 }
 function personalPlanner(req) {
   var email=String(req._actor&&req._actor.email||'').trim().toLowerCase();if(!email||!/@dongroups\.com$/.test(email))throw Error('เข้าสู่ระบบก่อนใช้งาน');
-  if(req.op==='capabilities')return {ok:true,version:1,clientboardVersion:2,boardVersion:1,scheduleVersion:1,personalBoardsVersion:1,privateByOwner:true};
+  if(req.op==='capabilities')return {ok:true,version:1,clientboardVersion:2,boardVersion:1,scheduleVersion:1,personalBoardsVersion:1,systemColumnsVersion:1,privateByOwner:true};
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try {
     if(req.op==='schedule')return plannerSchedule(req,email);
     var rows=listRows('WorkboardPersonal'),owned=rows.filter(function(r){return String(r.OwnerEmail).toLowerCase()===email;});
     function result(r){return {id:r.id,revision:Number(r.Revision),updatedAt:r.UpdatedAt,value:JSON.parse(r.Value)};}
-    if(req.op==='list')return {ok:true,version:1,clientboardVersion:2,boardVersion:1,scheduleVersion:1,personalBoardsVersion:1,items:owned.filter(function(r){return r.Deleted!=='true';}).map(result)};
+    if(req.op==='list')return {ok:true,version:1,clientboardVersion:2,boardVersion:1,scheduleVersion:1,personalBoardsVersion:1,systemColumnsVersion:1,items:owned.filter(function(r){return r.Deleted!=='true';}).map(result)};
     if(['save','delete','upload','removeAttachment','removeComment','moveTask','linkCards','boardState'].indexOf(req.op)<0)throw Error('คำสั่งวางแผนไม่ถูกต้อง');
     if(!/^[\w-]{1,80}$/.test(req.id||''))throw Error('รหัสรายการไม่ถูกต้อง');
     var old=rows.filter(function(r){return String(r.id)===req.id;})[0];
@@ -1264,24 +1264,30 @@ function plannerSchedule(req,email){
   if(!row){srWrite('DealStatus_'+q.id,data);return {ok:true};}
   var sh=_sheet(name),hdr=_ensureCols(sh,Object.keys(fields)),at=_findRowIndex(sh,row.id);if(at<0)throw Error('ไม่พบแถวต้นทาง');var range=sh.getRange(at,1,1,hdr.length),values=range.getValues()[0];Object.keys(fields).forEach(function(k){values[hdr.indexOf(k)]=String(fields[k]);});range.setNumberFormat('@').setValues([values]);return {ok:true};
 }
-function plannerBoardMeta(value){try{var m=JSON.parse(value.clientboard&&value.clientboard.Brief||'null');return m&&['personal-board-v1','board-card-v1'].indexOf(m.kind)>=0?m:null;}catch(_){return null;}}
+function plannerBoardMeta(value){try{var m=JSON.parse(value.clientboard&&value.clientboard.Brief||'null');return m&&['personal-board-v1','board-card-v1','source-plan-v1'].indexOf(m.kind)>=0?m:null;}catch(_){return null;}}
 function plannerBoardValidate(m){
+  if(m.systemExtension!=null&&typeof m.systemExtension!=='boolean')throw Error('ชนิดคอลัมน์ไม่ถูกต้อง');
   if(m.kind!=='personal-board-v1'||typeof m.title!=='string'||!m.title.trim()||m.title.length>120||typeof m.description!=='string'||m.description.length>2000||!/^#[0-9a-f]{6}$/i.test(m.color)||['active','archived','deleted'].indexOf(m.state)<0||typeof m.favorite!=='boolean'||!Array.isArray(m.lists)||m.lists.length<1||m.lists.length>30)throw Error('ข้อมูล Board ไม่ถูกต้อง');
   var ids={};m.lists.forEach(function(l){if(!Number.isSafeInteger(l.id)||l.id<1||l.id>1000000000||ids[l.id]||typeof l.Title!=='string'||!l.Title.trim()||l.Title.length>120||!Number.isFinite(l.Order)||Math.abs(l.Order)>1000000000)throw Error('คอลัมน์ Board ไม่ถูกต้อง');ids[l.id]=true;});return m;
 }
-function plannerBoardAccess(value,owned,cardOnly){var m=plannerBoardMeta(value);if(cardOnly&&m&&m.kind==='personal-board-v1')throw Error('เลือกการ์ด ไม่ใช่การตั้งค่า Board');if(!m||m.kind!=='board-card-v1')return;if(typeof m.boardId!=='string'||m.boardId==='salepro'||!Number.isSafeInteger(m.columnId))throw Error('ข้อมูล Board ของการ์ดไม่ถูกต้อง');var board=owned.find(function(r){return r.id===m.boardId&&r.Deleted!=='true';}),b=board&&plannerBoardMeta(JSON.parse(board.Value));if(!b||b.kind!=='personal-board-v1'||b.state!=='active')throw Error('Board ถูกเก็บถาวรหรือลบ กรุณาโหลดล่าสุด');if(!b.lists.some(function(l){return l.id===m.columnId;}))throw Error('คอลัมน์ถูกลบแล้ว กรุณาโหลดล่าสุด');}
+function plannerBoardAccess(value,owned,cardOnly){var m=plannerBoardMeta(value);if(cardOnly&&m&&m.kind==='personal-board-v1')throw Error('เลือกการ์ด ไม่ใช่การตั้งค่า Board');if(m&&m.kind==='source-plan-v1'&&Number(m.group)>=1001){var ext=owned.find(function(r){if(r.Deleted==='true')return false;return plannerBoardMeta(JSON.parse(r.Value))?.systemExtension===true;}),x=ext&&plannerBoardMeta(JSON.parse(ext.Value));if(!x||x.state!=='active'||!x.lists.some(function(l){return l.id===m.group;}))throw Error('คอลัมน์ส่วนตัวถูกลบแล้ว กรุณาโหลดล่าสุด');}if(!m||m.kind!=='board-card-v1')return;if(typeof m.boardId!=='string'||m.boardId==='salepro'||!Number.isSafeInteger(m.columnId))throw Error('ข้อมูล Board ของการ์ดไม่ถูกต้อง');var board=owned.find(function(r){return r.id===m.boardId&&r.Deleted!=='true';}),b=board&&plannerBoardMeta(JSON.parse(board.Value));if(!b||b.kind!=='personal-board-v1'||b.state!=='active')throw Error('Board ถูกเก็บถาวรหรือลบ กรุณาโหลดล่าสุด');if(!b.lists.some(function(l){return l.id===m.columnId;}))throw Error('คอลัมน์ถูกลบแล้ว กรุณาโหลดล่าสุด');}
 function plannerBoardCheck(value,previous,owned,id){
   var m=plannerBoardMeta(value),old=plannerBoardMeta(previous||{});
   if(old&&old.kind==='personal-board-v1'&&(!m||m.kind!=='personal-board-v1'))throw Error('เปลี่ยนชนิด Board ไม่ได้');
   if(m&&m.kind==='personal-board-v1'){
-    if(id==='salepro')throw Error('Board ระบบแก้ไขหรือลบไม่ได้');plannerBoardValidate(m);if(old&&old.state!==m.state)throw Error('ใช้เมนู Board เพื่อเปลี่ยนสถานะ');if(m.state!=='active')throw Error('กู้คืน Board ก่อนแก้ไข');
-    if(!old&&owned.filter(function(r){if(r.Deleted==='true')return false;return plannerBoardMeta(JSON.parse(r.Value))?.kind==='personal-board-v1';}).length>=50)throw Error('สร้าง Board ได้ไม่เกิน 50 บอร์ด');
-    if(owned.some(function(r){if(r.Deleted==='true'||r.id===id)return false;var c=plannerBoardMeta(JSON.parse(r.Value));return c&&c.kind==='board-card-v1'&&c.boardId===id&&!m.lists.some(function(l){return l.id===c.columnId;});}))throw Error('ยังมีการ์ดในคอลัมน์ที่จะลบ รวมรายการที่เก็บถาวร');
+    if(id==='salepro')throw Error('Board ระบบแก้ไขหรือลบไม่ได้');plannerBoardValidate(m);if(old&&!!old.systemExtension!==!!m.systemExtension)throw Error('เปลี่ยนชนิดส่วนขยายระบบไม่ได้');if(m.systemExtension)plannerSystemColumns(m,owned,id);if(old&&old.state!==m.state)throw Error('ใช้เมนู Board เพื่อเปลี่ยนสถานะ');if(m.state!=='active')throw Error('กู้คืน Board ก่อนแก้ไข');
+    if(!old&&!m.systemExtension&&owned.filter(function(r){if(r.Deleted==='true')return false;var b=plannerBoardMeta(JSON.parse(r.Value));return b&&b.kind==='personal-board-v1'&&!b.systemExtension;}).length>=50)throw Error('สร้าง Board ได้ไม่เกิน 50 บอร์ด');
+    if(owned.some(function(r){if(r.Deleted==='true'||r.id===id)return false;var c=plannerBoardMeta(JSON.parse(r.Value));return c&&(c.kind==='board-card-v1'&&c.boardId===id&&!m.lists.some(function(l){return l.id===c.columnId;})||m.systemExtension&&c.kind==='source-plan-v1'&&c.group>=1001&&!m.lists.some(function(l){return l.id===c.group;}));}))throw Error('ยังมีการ์ดในคอลัมน์ที่จะลบ รวมรายการที่เก็บถาวร');
   }
   plannerBoardAccess(value,owned);
 }
 function plannerBoardState(req,old,owned,email){
-  if(req.id==='salepro'||!old||old.Deleted==='true')throw Error('Board ระบบเปลี่ยนสถานะหรือลบไม่ได้');var value=JSON.parse(old.Value),m=plannerBoardMeta(value);if(!m||m.kind!=='personal-board-v1')throw Error('เลือกเฉพาะ Board ส่วนตัว');if(['active','archived','deleted'].indexOf(req.state)<0)throw Error('สถานะ Board ไม่ถูกต้อง');
+  if(req.id==='salepro'||!old||old.Deleted==='true')throw Error('Board ระบบเปลี่ยนสถานะหรือลบไม่ได้');var value=JSON.parse(old.Value),m=plannerBoardMeta(value);if(!m||m.kind!=='personal-board-v1')throw Error('เลือกเฉพาะ Board ส่วนตัว');if(m.systemExtension)throw Error('ส่วนขยาย Board ระบบลบหรือเก็บถาวรไม่ได้');if(['active','archived','deleted'].indexOf(req.state)<0)throw Error('สถานะ Board ไม่ถูกต้อง');
   function result(){return {ok:true,item:{id:old.id,revision:Number(old.Revision),updatedAt:old.UpdatedAt,value:value}};}
   if(m.state===req.state)return result();if(Number(old.Revision)!==req.revision)throw Error('Board เปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');m.state=req.state;m.stateChangedAt=new Date().toISOString();m.stateChangedBy=email;value.clientboard.Brief=JSON.stringify(m);var sh=_sheet('WorkboardPersonal'),hdr=_headers(sh),at=_findRowIndex(sh,old.id);if(at<2)throw Error('ไม่พบแถว Board');var row=sh.getRange(at,1,1,hdr.length),cells=row.getValues()[0];cells[hdr.indexOf('Value')]=JSON.stringify(value);cells[hdr.indexOf('Revision')]=String(Number(old.Revision)+1);cells[hdr.indexOf('UpdatedAt')]=m.stateChangedAt;row.setNumberFormat('@').setValues([cells]);old.Revision=String(Number(old.Revision)+1);old.UpdatedAt=m.stateChangedAt;return result();
+}
+function plannerSystemColumns(m,owned,id){
+  var labels=['เป้าหมายลูกค้า','ติดตั้ง','นัดชำระเงิน','หมดอายุ','PM / MA','นัดหมาย','Google ส่วนตัว','รวมงานเสร็จแล้ว'],ids=[108,101,102,103,104,105,106,107];
+  if(m.state!=='active'||m.lists.length<ids.length||ids.some(function(n,i){var l=m.lists[i];return l.id!==n||l.Title!==labels[i]||l.Order!==i*1000;})||m.lists.slice(ids.length).some(function(l){return l.id<1001;}))throw Error('คอลัมน์ระบบต้องคงเดิม เพิ่มได้เฉพาะคอลัมน์ส่วนตัว');
+  if(owned.some(function(r){return r.id!==id&&r.Deleted!=='true'&&plannerBoardMeta(JSON.parse(r.Value))?.systemExtension===true;}))throw Error('คอลัมน์เปลี่ยนจากอีกหน้าจอ กรุณาโหลดล่าสุด');
 }
