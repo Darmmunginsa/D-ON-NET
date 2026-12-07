@@ -673,7 +673,8 @@ function openPaymentCorrection(){
 function renderFooter(){
   const f=document.getElementById('pom-footer'); if(!f)return;
   // ปุ่ม "เพิ่มเข้า Catalog" แยกจาก 8 ขั้น — ใช้ได้ทุกโหมด/ทุกสถานะ (footer ไม่โดน readonly)
-  const catBtn='<button class="btn btn-sm" onclick="addPurchaseToCatalog()">➕ เพิ่มเข้า Catalog</button>';
+  const stockBtn=editingPO.stageData?.purchasePurpose==='stock'?`<button class="btn btn-sm" onclick="StockPortal.open('purchase',{purchaseId:String(editingPO.id)})">🏬 ตรวจรับเข้า Stock</button>`:'';
+  const catBtn=stockBtn+'<button class="btn btn-sm" onclick="addPurchaseToCatalog()">➕ เพิ่มเข้า Catalog</button>';
   const docBtn='<button class="btn btn-sm" onclick="openAllDocs()">📂 เอกสารทั้งงาน</button>';
   const canCorrect=editingPO.closed&&CONFIG.adminEmails.includes(currentUser?.email?.toLowerCase())&&Object.keys(editingPO.stageData?.payment?.vendors||{}).length;
   const correctionButton=canCorrect?'<button class="btn btn-sm" onclick="openPaymentCorrection()">แก้ยอดจ่ายหลังปิดงาน</button>':'';
