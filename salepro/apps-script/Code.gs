@@ -1010,11 +1010,33 @@ function stockJobs(email,manager,quotes){
   });return result;
 }
 function stockBalances(moves){var balances=Object.create(null);moves.forEach(function(m){var id=String(m.ProductID),delta=Number(m.DeltaUnits);if(!Number.isSafeInteger(delta))throw Error('ข้อมูลจำนวนใน Stock ไม่ถูกต้อง กรุณาแจ้ง Admin');balances[id]=(balances[id]||0)+delta;});return balances;}
+
+// Purchase receipts are cumulative actual receipts, never order quantities or payment amounts.
+function stockPurchaseReceipts(settings,moves){
+ var row=settings.find(function(r){return r.Title==='Procurements';}),purchases=row?JSON.parse(row.Value||'[]'):[],catalog=listRows('Catalog'),out=[];
+ purchases.forEach(function(p){var saved=settings.find(function(r){return r.Title==='Purchase_'+p.id;});if(!saved)return;var ext=JSON.parse(saved.Value||'{}'),d=ext.stageData||{};if(d.purchasePurpose!=='stock'||p.type==='project'||p.cancelled||ext.cancelled)return;
+ Object.keys(d.receive&&d.receive.vendors||{}).forEach(function(vid){var recv=d.receive.vendors[vid];Object.keys(recv.recvQty||{}).forEach(function(index){var item=(p.items||[])[Number(index)],raw=recv.recvQty[index];if(!item||raw===''||raw==null)return;var units=stockUnits(raw,true);if(!units)return;
+ var key=JSON.stringify([String(p.id),String(vid),String(index)]),prior=moves.filter(function(m){return m.PurchaseLine===key;}),posted=prior.reduce(function(n,m){return n+Number(m.DeltaUnits);},0),productId=prior[0]?prior[0].ProductID:item.catalogId||'',product=catalog.find(function(c){return String(c.id)===String(productId);});
+ out.push({key:key,purchaseId:String(p.id),title:p.quoteTitle||String(p.id),vendorId:vid,index:index,item:item.name||'',quantity:units/1000,posted:posted/1000,remaining:(units-posted)/1000,productId:product?String(product.id):'',unit:item.unit||'',date:recv.date||'',note:recv.note||''});
+ });});});return out;
+}
+function stockReceivePurchase(req,email,permissions,moves,balances){
+ if(!permissions.receive)throw Error('เฉพาะจัดซื้อที่ได้รับสิทธิ์รับเข้า Stock');
+ var receipts=stockPurchaseReceipts(listRows('Settings'),moves).filter(function(r){return r.purchaseId===String(req.purchaseId);});if(req.lineKey)receipts=receipts.filter(function(r){return r.key===req.lineKey;});
+ if(!receipts.length)return {ok:true,received:0,pending:0};var received=0,pending=0;
+ receipts.forEach(function(r){if(r.remaining<0)throw Error('จำนวนรับจริงต่ำกว่าที่ลง Stock แล้ว กรุณาตรวจนับและปรับยอดใน Stock');if(!r.remaining)return;
+ var productId=r.productId||(req.lineKey===r.key?String(req.productId||''):'');if(!productId){pending++;return;}if(!r.posted&&!req.lineKey&&moves.some(function(m){return m.Type==='receive'&&!m.PurchaseLine&&String(m.ProductID)===productId;})){pending++;return;}var product=listRows('Catalog').find(function(p){return String(p.id)===productId;});if(!product||['Draft','Archived','Deleted'].includes(product.CatalogStatus)||['Service','Software'].includes(product.Category))throw Error('เลือกสินค้า Catalog ที่เปิดใช้งานสำหรับรับเข้าคลัง');if(r.unit&&product.Unit&&r.unit!==product.Unit)throw Error('หน่วยรับสินค้าไม่ตรงกับ Catalog กรุณาตรวจสอบก่อนรับเข้า');
+ var delta=stockUnits(r.remaining,false),current=balances[productId]||0,id='purchase:'+r.key+':'+stockUnits(r.quantity,false),record={ProductID:productId,ProductTitle:product.Title,SKU:product.SKU||'',Unit:product.Unit||r.unit||'ชิ้น',Type:'receive',DeltaUnits:delta,BalanceUnits:current+delta,QuoteID:'',QuoteTitle:'',JobID:'',Reference:r.title,Note:'รับจริงจากจัดซื้อ · '+r.date+' · '+r.note,PurchaseID:r.purchaseId,PurchaseLine:r.key,Actor:email,ActorName:String(req._actor.name||email),At:new Date().toISOString(),Request:JSON.stringify({purchaseLine:r.key,total:r.quantity,productId:productId})};
+ stockWrite('StockMoves',id,record);moves.push(Object.assign({id:id},record));balances[productId]=current+delta;received++;
+ });return {ok:true,received:received,pending:pending};
+}
+
 function stockHandle(req){
   var email=stockEmail(req._actor&&req._actor.email);if(!email)throw Error('เข้าสู่ระบบก่อนใช้งาน Stock');
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     var permissions=stockPermissions(email),quotes=listRows('Quotations'),jobs=stockJobs(email,permissions.receive,quotes),moves=listRows('StockMoves'),balances=stockBalances(moves);
+    if(req.op==='receivePurchase')return stockReceivePurchase(req,email,permissions,moves,balances);
     if(req.op==='status'){var found=moves.find(function(m){return m.id===String(req.requestId)&&stockEmail(m.Actor)===email;});return {ok:true,item:found||null};}
     if(req.op==='access'){
       if(!permissions.admin)throw Error('เฉพาะ Admin ที่กำหนดสิทธิ์จัดซื้อ Stock');
@@ -1028,7 +1050,7 @@ function stockHandle(req){
       var products=listRows('Catalog').filter(function(p){return !['Draft','Archived','Deleted'].includes(p.CatalogStatus)&&!['Service','Software'].includes(p.Category)||Object.prototype.hasOwnProperty.call(balances,p.id);}).map(function(p){return {id:p.id,title:p.Title,sku:p.SKU||p.PartNumber||'',unit:p.Unit||'ชิ้น',quantity:(balances[p.id]||0)/1000,active:!['Draft','Archived','Deleted'].includes(p.CatalogStatus)&&!['Service','Software'].includes(p.Category)};});
       var history=moves.filter(function(m){return (!req.quoteId||String(m.QuoteID)===String(req.quoteId))&&(!req.jobId||String(m.JobID)===String(req.jobId))&&(permissions.receive||stockEmail(m.Actor)===email||(m.QuoteID&&allowedQuote(m.QuoteID)));}).slice(-200).reverse();
       var jobBalances=Object.create(null);if(req.quoteId)moves.filter(function(m){return String(m.QuoteID)===String(req.quoteId)&&(!req.jobId||String(m.JobID)===String(req.jobId))&&['issue','return'].includes(m.Type);}).forEach(function(m){jobBalances[m.ProductID]=(jobBalances[m.ProductID]||0)-Number(m.DeltaUnits);});Object.keys(jobBalances).forEach(function(id){jobBalances[id]/=1000;});
-      return {ok:true,products:products,moves:history,jobBalances:jobBalances,jobs:jobs,permissions:{admin:permissions.admin,receive:permissions.receive},purchasers:permissions.admin?permissions.purchasers:[],quotes:quotes.filter(function(q){return q.Status!=='Cancelled'&&(permissions.receive||allowedQuote(q.id));}).map(function(q){return {id:q.id,title:q.Title,customer:q.ClientName};})};
+      return {ok:true,purchaseReceipts:permissions.receive?stockPurchaseReceipts(listRows('Settings'),moves).filter(function(r){return r.remaining!==0;}):[],products:products,moves:history,jobBalances:jobBalances,jobs:jobs,permissions:{admin:permissions.admin,receive:permissions.receive},purchasers:permissions.admin?permissions.purchasers:[],quotes:quotes.filter(function(q){return q.Status!=='Cancelled'&&(permissions.receive||allowedQuote(q.id));}).map(function(q){return {id:q.id,title:q.Title,customer:q.ClientName};})};
     }
     if(!['receive','issue','return','count'].includes(req.op))throw Error('ขั้นตอน Stock ไม่ถูกต้อง');
     if(!/^[A-Za-z0-9_-]{8,80}$/.test(String(req.requestId||'')))throw Error('รหัสรายการไม่ถูกต้อง');

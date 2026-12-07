@@ -2713,9 +2713,10 @@ async function savePurchase(){
     await putSetting('Purchase_'+editingPO.id, JSON.stringify({sv:2,stage:editingPO.stage,maxStage:editingPO.maxStage,closed:!!editingPO.closed,assetType:editingPO.assetType||'sale',assetCategory:editingPO.assetCategory||'',vendorId:editingPO.vendorId||'',vendorName:editingPO.vendorName||'',requiredDate:editingPO.requiredDate||'',note:editingPO.note||'',stageData:editingPO.stageData,history:editingPO.history.slice(-50)}));
     // The purchase is already saved; report a separate warning if its summary cannot sync.
     let syncWarning='';
+    if(editingPO.stageData.purchasePurpose==='stock'){try{const result=await _call({action:'inventory',op:'receivePurchase',purchaseId:String(editingPO.id)});if(result.pending)syncWarning+=' · มีรายการรอตรวจสินค้า/ประวัติรับเข้า กรุณาเปิด Stock เพื่อนำเข้าคลัง';}catch(error){syncWarning+=' · บันทึกจัดซื้อแล้ว แต่ยังลง Stock ไม่สำเร็จ: '+error.message;}}
     if(editingPO.quoteId!=null){
       try{await putSetting('PurchaseStatus_'+editingPO.quoteId, JSON.stringify({stage:editingPO.maxStage,text:SALE_PROGRESS[editingPO.maxStage]||'',vendorName:editingPO.vendorName||'',updatedAt:new Date().toISOString()}));}
-      catch(error){syncWarning=' แต่ยังอัปเดตสถานะไป SalePro ไม่สำเร็จ: '+error.message;}
+      catch(error){syncWarning+=' แต่ยังอัปเดตสถานะไป SalePro ไม่สำเร็จ: '+error.message;}
     }
     // ส่งราคาต้นทุนรายชิ้น (ที่จัดซื้อได้) กลับให้ SalePro โชว์อัตโนมัติ
     try{ await publishItemCosts(); }catch(e){ console.warn('publishItemCosts',e.message); }
