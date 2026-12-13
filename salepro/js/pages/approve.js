@@ -76,6 +76,7 @@ function openApproveModal(id) {
   }
 
   openModal('approve-modal');
+  if(typeof ApprovalPDFReview!=='undefined')ApprovalPDFReview.open(id);
 }
 
 async function doApprove(status) {

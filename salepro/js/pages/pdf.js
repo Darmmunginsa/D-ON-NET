@@ -85,9 +85,10 @@ function previewPDF() {
   openModal('pdf-modal');
 }
 
-async function showPDFForQuote(id) {
-  const q = quotesData.find(x => x.id === id);
-  if (!q) return;
+async function buildSavedQuotePDFData(id, options = {}) {
+  const saved = quotesData.find(x => x.id === id);
+  if (!saved) throw Error('ไม่พบใบเสนอราคานี้');
+  const q = { ...saved };
   let items = [];
   try {
     const all = await getListItems(CONFIG.lists.quoteItems);
@@ -103,7 +104,7 @@ async function showPDFForQuote(id) {
       if (ex.asHeader) return { __group:true, groupTitle: i.Title || '', rowH: rh };   // รายการที่ตั้งเป็นหัวข้อกลุ่ม
       return { ...i, rowH: rh, No: ex.no || '', PartNumber: ex.pn || '', PriceRaw: (ex.price !== undefined && ex.price !== '') ? ex.price : i.UnitPrice, Quantity: (ex.qtyRaw !== undefined && ex.qtyRaw !== '') ? ex.qtyRaw : i.Quantity };
     });
-  } catch(e) {}
+  } catch(e) { if(options.strict)throw e; }
   const _qdEN = (typeof getQuoteDocEN === 'function') ? getQuoteDocEN(id) : {};
   q.ClientNameEN = _qdEN.nameEN || '';
   q.CustomerAddressEN = _qdEN.addrEN || '';
@@ -118,8 +119,8 @@ async function showPDFForQuote(id) {
   // Load sale signature
   try {
     const saleEmail = q.SaleEmail || currentUser?.email || '';
-    d.signatureBase64 = await loadSigFromSharePoint(saleEmail) || currentQuoteSignature || '';
-  } catch(e2) { d.signatureBase64 = currentQuoteSignature || ''; }
+    d.signatureBase64 = await loadSigFromSharePoint(saleEmail) || (options.strict ? '' : currentQuoteSignature) || '';
+  } catch(e2) { d.signatureBase64 = (options.strict ? '' : currentQuoteSignature) || ''; }
   // Load approver signature — เมื่อใบผ่านอนุมัติแล้ว (รวมสถานะหลังอนุมัติ: PO Received / Closed / ปิดการขาย)
   try {
     const _approvedOrLater = ['Approved','PO Received','Closed'].includes(q.Status)
@@ -133,10 +134,10 @@ async function showPDFForQuote(id) {
       d.approverName = '';
     }
   } catch(e2) { d.approverSignatureBase64 = ''; d.approverName = ''; }
-  document.getElementById('pdf-content').innerHTML = renderPDFHTML(d);
-  openModal('pdf-modal');
+  return d;
 }
 
+async function showPDFForQuote(id){const d=await buildSavedQuotePDFData(id);document.getElementById('pdf-content').innerHTML=renderPDFHTML(d);openModal('pdf-modal');}
 
 function buildPDFData(q, items) {
   const _qn = v => v !== '' && v !== null && v !== undefined && !isNaN(parseFloat(v)) && isFinite(v);
@@ -488,3 +489,7 @@ async function currentQuotePDFAttachment(){
   var base64=await renderQuotePDFBase64(d);
   return { name: name+'.pdf', contentType:'application/pdf', base64: base64 };
 }
+
+
+// Isolated A4 document shared by live editing and saved approval review.
+function quotePreviewDocument(html){return '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39; https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https:; script-src &#39;none&#39;; connect-src &#39;none&#39;; form-action &#39;none&#39;"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}html{background:#c4ccd6}body{margin:0;font-family:Sarabun,Tahoma,sans-serif;color:#1a1a2e}table{border-collapse:collapse;width:100%}.pdf-preview{padding:0!important;background:transparent!important}.pdf-page{width:794px;min-height:1123px;padding:19px;display:flex;flex-direction:column;background:white;margin:0 0 16px!important;box-sizing:border-box}thead{display:table-header-group}</style></head><body>'+html+'</body></html>';}
