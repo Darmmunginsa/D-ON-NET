@@ -1,3 +1,13 @@
+// Approval policy is shared by visible buttons and direct click handlers.
+function quoteApprovalPermission(q){
+ const email=String(currentUser?.email||'').trim().toLowerCase();
+ if(!email||!q)return {allowed:false,self:false,reason:'เข้าสู่ระบบด้วยบัญชีผู้อนุมัติก่อน'};
+ if(q.Status!=='Pending')return {allowed:false,self:false,reason:'ใบนี้ไม่ได้อยู่ในสถานะรออนุมัติ'};
+ if(canApproveQuotation(q))return {allowed:true,self:false,reason:''};
+ const own=String(q.SaleEmail||'').trim().toLowerCase()===email;
+ const self=own&&typeof isQuoteSelfApprovable==='function'&&isQuoteSelfApprovable(q);
+ return self?{allowed:true,self:true,reason:''}:{allowed:false,self:false,reason:'อนุมัติหรือปฏิเสธได้เฉพาะผู้อนุมัติที่กำหนด หรือเจ้าของใบที่ผ่านเกณฑ์อนุมัติเอง'};
+}
 // ============================================================
 // APPROVE
 // ============================================================
@@ -23,7 +33,7 @@ function renderApprove() {
         </div>
         <div style="display:flex;gap:8px;margin-top:10px">
           <button class="btn btn-sm" onclick="openApproveModal('${q.id}')">ดูรายละเอียด</button>
-          ${canApproveQuotation(q)?`<button class="btn btn-sm btn-danger" onclick="quickApprove('${q.id}','Rejected')">✕ ปฏิเสธ</button><button class="btn btn-sm btn-success" onclick="quickApprove('${q.id}','Approved')">✓ อนุมัติ</button>`:'<span style="color:var(--muted);font-size:12px">ดูสถานะ — อนุมัติได้เฉพาะผู้ที่ระบุบนใบ</span>'}
+          ${quoteApprovalPermission(q).allowed?`<button class="btn btn-sm btn-danger" onclick="quickApprove('${q.id}','Rejected')">✕ ปฏิเสธ</button><button class="btn btn-sm btn-success" onclick="quickApprove('${q.id}','Approved')">✓ อนุมัติ</button>`:'<button class="btn btn-sm btn-danger" disabled aria-disabled="true" title="ไม่มีสิทธิ์ปฏิเสธใบนี้">✕ ปฏิเสธ</button><button class="btn btn-sm btn-success" disabled aria-disabled="true" title="ไม่มีสิทธิ์อนุมัติใบนี้">✓ อนุมัติ</button><span style="color:var(--muted);font-size:12px">ดูสถานะเท่านั้น</span>'}
         </div>
       </div>
     </div>`).join('') : '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>ไม่มีรายการรออนุมัติ</div>';
@@ -37,8 +47,9 @@ function openApproveModal(id) {
   // Check if current user is the designated approver
   const myEmail = (currentUser?.email || '').toLowerCase();
   const approverEmail = (q.ApproverEmail || '').toLowerCase();
-  const selfOK = (typeof isQuoteSelfApprovable === 'function') && isQuoteSelfApprovable(q);
-  const isApprover = canApproveQuotation(q) || selfOK;
+  const permission=quoteApprovalPermission(q);
+  const selfOK=permission.self;
+  const isApprover=permission.allowed;
   const isPending = q.Status === 'Pending';
 
   document.getElementById('am-title').textContent = q.Title || 'Draft · รอออกเลขหลังอนุมัติ';
@@ -61,7 +72,7 @@ function openApproveModal(id) {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
       ${selfOK && !canApproveQuotation(q) ? 'ใบนี้อยู่ในเกณฑ์ที่ Sale อนุมัติเองได้ (ยอด/Margin ผ่านเกณฑ์) — สามารถอนุมัติได้' : 'คุณเป็นผู้อนุมัติที่กำหนดไว้ — สามารถอนุมัติหรือปฏิเสธได้'}
     </div>` : ''}
-    <div class="form-group"><label>หมายเหตุผู้อนุมัติ <span style="color:var(--red);font-weight:400">(กรณีปฏิเสธ ต้องระบุเหตุผล)</span></label><textarea id="approve-comment" placeholder="ระบุเหตุผล... (จำเป็นเมื่อปฏิเสธ)" style="min-height:80px"></textarea></div>`;
+    <div class="form-group"><label>หมายเหตุผู้อนุมัติ <span style="color:var(--red);font-weight:400">(กรณีปฏิเสธ ต้องระบุเหตุผล)</span></label><textarea id="approve-comment" ${isApprover?'':'disabled aria-disabled="true"'} placeholder="ระบุเหตุผล... (จำเป็นเมื่อปฏิเสธ)" style="min-height:80px"></textarea></div>`;
 
   // Store isApprover flag for doApprove to check
   document.getElementById('approve-modal').dataset.canApprove = (isApprover && isPending) ? '1' : '0';
@@ -71,8 +82,7 @@ function openApproveModal(id) {
   if (footer) {
     const rejectBtn = footer.querySelector('.btn-danger');
     const approveBtn = footer.querySelector('.btn-success');
-    if (rejectBtn) rejectBtn.style.display = (isApprover && isPending) ? '' : 'none';
-    if (approveBtn) approveBtn.style.display = (isApprover && isPending) ? '' : 'none';
+    for(const button of [rejectBtn,approveBtn])if(button){button.style.display='';button.disabled=!permission.allowed;button.setAttribute('aria-disabled',String(!permission.allowed));button.title=permission.reason;}
   }
 
   openModal('approve-modal');
@@ -83,7 +93,7 @@ async function doApprove(status) {
   if (!currentApproveId || !['Approved','Rejected'].includes(status)) return;
   // Double-check permission
   const _qd = quotesData.find(q=>q.id===currentApproveId);
-  const canApprove = canApproveQuotation(_qd) || (typeof isQuoteSelfApprovable === 'function' && isQuoteSelfApprovable(_qd));
+  const canApprove = quoteApprovalPermission(_qd).allowed;
   if (!canApprove) { toast('คุณไม่มีสิทธิ์อนุมัติใบนี้', 'error'); return; }
   const comment = document.getElementById('approve-comment')?.value || '';
   if (status === 'Rejected' && !comment.trim()) {
@@ -129,8 +139,7 @@ async function quickApprove(id, status) {
   if (!q) return;
   const myEmail = (currentUser?.email || '').toLowerCase();
   const approverEmail = (q.ApproverEmail || '').toLowerCase();
-  const selfOK = (typeof isQuoteSelfApprovable === 'function') && isQuoteSelfApprovable(q);
-  if (!canApproveQuotation(q) && !selfOK) {
+  if (!quoteApprovalPermission(q).allowed) {
     toast(`ใบนี้ต้องให้ ${q.ApproverName||q.ApproverEmail||'ผู้อนุมัติที่ระบุ'} อนุมัติ (ยอด/Margin เกินเกณฑ์อนุมัติเอง)`, 'error');
     return;
   }
