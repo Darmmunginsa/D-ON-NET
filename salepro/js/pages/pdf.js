@@ -168,6 +168,7 @@ function renderPDFHTML(d) {
   const s = companySettings || {};
   const primaryColor = s.PrimaryColor || '#1a3a5c';
   const q = d.q;
+  const displayNet=v=>q.PricingMode==='inclusive'?Number(v)/1.07:Number(v);
   // font scale — 4 zones (per-quote; falls back to current editor state)
   const zf = d.zoneFonts || zoneFont;
   const mkScale = (b) => ({ s:Math.max(7,b-2)+'px', m:b+'px', l:(b+2)+'px', xl:(b+4)+'px' });
@@ -232,8 +233,8 @@ function renderPDFHTML(d) {
   const colspan = 2 + ['pn','qty','unit','price','disc','total'].filter(k => c[k]).length;
   // ราคา/ยอด รองรับข้อความ (Included): ใช้ PriceRaw ถ้าเป็นข้อความ
   const _isNum = v => v !== '' && v !== null && v !== undefined && !isNaN(parseFloat(v)) && isFinite(v);
-  const cellPrice = it => { const r = (it.PriceRaw !== undefined ? it.PriceRaw : (it.UnitPrice!==undefined?it.UnitPrice:it.price)); return _isNum(r) ? fmtP(parseFloat(r)) : escHtml(String(r||'')); };
-  const cellTotal = it => { const r = (it.PriceRaw !== undefined ? it.PriceRaw : (it.UnitPrice!==undefined?it.UnitPrice:it.price)); if (!_isNum(r)) return escHtml(String(r||'')); const q = (it.Quantity!==undefined?it.Quantity:it.qty); if (!_isNum(q)) return ''; return fmtP(parseFloat(q)*parseFloat(r)*(1-(it.DiscountPct||it.disc||0)/100)); };
+  const cellPrice = it => { const r = (it.PriceRaw !== undefined ? it.PriceRaw : (it.UnitPrice!==undefined?it.UnitPrice:it.price)); return _isNum(r) ? fmtP(displayNet(parseFloat(r))) : escHtml(String(r||'')); };
+  const cellTotal = it => { const r = (it.PriceRaw !== undefined ? it.PriceRaw : (it.UnitPrice!==undefined?it.UnitPrice:it.price)); if (!_isNum(r)) return escHtml(String(r||'')); const q = (it.Quantity!==undefined?it.Quantity:it.qty); if (!_isNum(q)) return ''; return fmtP(displayNet(parseFloat(q)*parseFloat(r)*(1-(it.DiscountPct||it.disc||0)/100))); };
   const sp = d.rowSpacing || { pad:4, lineH:1.35 };
   const rpT = (+sp.pad || 0);
   const rpB = rpT;
@@ -304,10 +305,10 @@ function renderPDFHTML(d) {
         </div>
       </div>
       <table style="width:240px;flex-shrink:0;border-collapse:collapse;color:#1a1a2e;font-size:${Zo.m};table-layout:fixed">
-        <tr><td style="padding:4px 16px 4px 0;color:#444">${q.PricingMode==='inclusive'?'SUB TOTAL (VAT INCLUDED)':'SUB TOTAL'}</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#1a1a2e;white-space:nowrap">${fmtP(d.sub)}</td></tr>
-        ${d.discAmt>0 ? `<tr><td style="padding:4px 16px 4px 0;color:#444">DISCOUNT</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#e74c3c;white-space:nowrap">(${fmtP(d.discAmt)})</td></tr>
-        <tr><td style="padding:4px 16px 4px 0;color:#444">TOTAL</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#1a1a2e;white-space:nowrap">${fmtP(d.after)}</td></tr>` : ''}
-        <tr><td style="padding:4px 16px 4px 0;color:#444">${q.PricingMode==='inclusive'?'VAT INCLUDED 7%':'VAT 7%'}</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#1a1a2e;white-space:nowrap">${fmtP(d.vat)}</td></tr>
+        <tr><td style="padding:4px 16px 4px 0;color:#444">SUB TOTAL</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#1a1a2e;white-space:nowrap">${fmtP(displayNet(d.sub))}</td></tr>
+        ${d.discAmt>0 ? `<tr><td style="padding:4px 16px 4px 0;color:#444">DISCOUNT</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#e74c3c;white-space:nowrap">(${fmtP(displayNet(d.discAmt))})</td></tr>
+        <tr><td style="padding:4px 16px 4px 0;color:#444">TOTAL</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#1a1a2e;white-space:nowrap">${fmtP(displayNet(d.after))}</td></tr>` : ''}
+        <tr><td style="padding:4px 16px 4px 0;color:#444">VAT 7%</td><td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;padding:4px 0;color:#1a1a2e;white-space:nowrap">${fmtP(d.vat)}</td></tr>
         <tr style="border-top:2px solid ${primaryColor}">
           <td style="padding:8px 16px 4px 0;font-size:${Zo.l};font-weight:700;color:${primaryColor}">GRAND TOTAL</td>
           <td style="text-align:right;font-family:'Tahoma','Segoe UI',sans-serif;font-size:${Zo.xl};font-weight:700;color:${primaryColor};padding:8px 0 4px;white-space:nowrap">${fmtP(d.grand)}</td>

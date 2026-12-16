@@ -2091,6 +2091,8 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
   const discountAmt = kind==='billing' ? 0 : subTotal * (Number(q.DiscountPct)||0) / 100;
   const amountAfterDiscount=subTotal-discountAmt;
   const inclusive=kind!=='billing'&&q.PricingMode==='inclusive';
+  const displayNet=v=>inclusive?Number(v)/1.07:Number(v);
+  const displayNetText=v=>{const raw=String(v??'').trim();return raw!==''&&/^-?[\d,]*\.?\d*$/.test(raw)?fmt2(displayNet(_amtNum(v))):_fmtAmt(v);};
   const netTotal=inclusive?Math.round(amountAfterDiscount/1.07*100)/100:amountAfterDiscount;
   const vatAmt=kind==='billing'?q._billing.totals.vat:inclusive?Math.round((amountAfterDiscount-netTotal)*100)/100:Math.round(netTotal*0.07*100)/100;
   const grand=kind==='billing'?q._billing.totals.total:inclusive?amountAfterDiscount:netTotal+vatAmt;
@@ -2144,8 +2146,8 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
         name: nameCell,
         qty:  esc(r.qty||''),
         unit: esc(r.unit||''),
-        price:_fmtAmt(r.price),
-        amt:  _fmtAmt(r.amount)
+        price:displayNetText(r.price),
+        amt:  displayNetText(r.amount)
       })+'</tr>';
     });
   } else {
@@ -2162,8 +2164,8 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
         name: nameCell,
         qty:  fmt2(it.Quantity||0),
         unit: esc(it.Unit||it.UnitName||''),
-        price:fmt2(it.UnitPrice||0),
-        amt:  fmt2(line)
+        price:fmt2(displayNet(it.UnitPrice||0)),
+        amt:  fmt2(displayNet(line))
       })+'</tr>';
     });
   }
@@ -2271,11 +2273,11 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
   // ── totals block (ขวาล่าง) ──
   const totLabel = (th,en)=>'<td style="background:'+NAVY+';color:#fff;padding:5px 10px;font-size:11px;border:1px solid '+NAVY+'"><b>'+th+'</b> '+en+'</td>';
   const totVal = v=>'<td style="border:1px solid '+NAVY+';padding:5px 10px;text-align:right;font-family:'+F_NUM+';min-width:110px">'+v+'</td>';
-  const discountRows = discountAmt > 0 ? '<tr>'+totLabel('ส่วนลด','DISCOUNT')+totVal(fmt2(discountAmt))+'</tr><tr>'+totLabel('ยอดหลังหักส่วนลด','NET TOTAL')+totVal(fmt2(netTotal))+'</tr>' : '';
+  const discountRows = discountAmt > 0 ? '<tr>'+totLabel('ส่วนลด','DISCOUNT')+totVal(fmt2(displayNet(discountAmt)))+'</tr><tr>'+totLabel('ยอดหลังหักส่วนลด','NET TOTAL')+totVal(fmt2(netTotal))+'</tr>' : '';
   const totalsBox = noPrice ? '' :
     '<table style="border-collapse:collapse;width:100%;font-size:12px">'
-    +'<tr>'+totLabel(inclusive?'รวมเงิน (รวม VAT)':'รวมเงิน','TOTAL')+totVal(fmt2(subTotal))+'</tr>'+discountRows
-    +'<tr>'+totLabel(inclusive?'VAT ที่รวมในราคา':'ภาษีมูลค่าเพิ่ม',inclusive?'VAT INCLUDED':'PLUS VAT')+totVal(fmt2(vatAmt))+'</tr>'
+    +'<tr>'+totLabel('รวมเงิน','TOTAL')+totVal(fmt2(displayNet(subTotal)))+'</tr>'+discountRows
+    +'<tr>'+totLabel('ภาษีมูลค่าเพิ่ม','PLUS VAT')+totVal(fmt2(vatAmt))+'</tr>'
     +'<tr>'+totLabel('ยอดเงินสุทธิ','GRAND TOTAL')+'<td style="border:1px solid '+NAVY+';padding:6px 10px;text-align:right;font-family:'+F_NUM+';font-weight:700;font-size:14px">'+fmt2(grand)+'</td></tr>'
     +'</table>';
 
@@ -2322,7 +2324,7 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
     : '<tr>'
       +'<td colspan="'+(visCols.length-2)+'" rowspan="'+(kind==='billing'?5:(discountAmt>0?5:3))+'" style="border:1px solid '+NAVY+';padding:8px 10px;vertical-align:top">'+NOTE_TERMS+'<div style="margin-top:8px;font-size:11px;border-top:1px solid '+NAVY+'55;padding-top:5px;text-align:center;font-weight:600">'+esc(bahtWords)+'</div></td>'
       +'<td style="background:'+NAVY+';color:#fff;border:1px solid '+NAVY+';padding:6px 10px;font-size:11px"><b>รวมเงิน</b> TOTAL</td>'
-      +'<td style="border:1px solid '+NAVY+';padding:6px 10px;text-align:right;font-family:'+F_NUM+'">'+fmt2(subTotal)+'</td></tr>'+discountRows
+      +'<td style="border:1px solid '+NAVY+';padding:6px 10px;text-align:right;font-family:'+F_NUM+'">'+fmt2(displayNet(subTotal))+'</td></tr>'+discountRows
       +'<tr><td style="background:'+NAVY+';color:#fff;border:1px solid '+NAVY+';padding:6px 10px;font-size:11px"><b>ภาษีมูลค่าเพิ่ม</b> PLUS VAT</td>'
       +'<td style="border:1px solid '+NAVY+';padding:6px 10px;text-align:right;font-family:'+F_NUM+'">'+fmt2(vatAmt)+'</td></tr>'
       +'<tr><td style="background:'+NAVY+';color:#fff;border:1px solid '+NAVY+';padding:7px 10px;font-size:11px"><b>ยอดเงินสุทธิ</b> GRAND TOTAL</td>'
