@@ -217,6 +217,7 @@ async function saveQuoteDefaults(note, terms) {
 function initNewQuote() {
   if(document.getElementById('q-draft-name'))document.getElementById('q-draft-name').value='';
   if(document.getElementById('q-draft-group'))document.getElementById('q-draft-group').value='';
+  if(typeof QuoteNetSummary!=='undefined')QuoteNetSummary.restore({});
   if(typeof LocalFirst!=='undefined')LocalFirst.reset();
   if(typeof TravelQuote!=='undefined')TravelQuote.reset();
   _dupSourceId = null;   // ใบใหม่เปล่า ไม่ผูกความสัมพันธ์
@@ -1177,6 +1178,7 @@ async function editQuote(id) {
     _set('q-no',      q.Title);
     _set('q-draft-name',q.DraftName||'');
     _set('q-draft-group',q.DraftGroup||'');
+    if(typeof QuoteNetSummary!=='undefined')QuoteNetSummary.restore(q.NetEstimate||{});
     _set('q-date',    (q.QuoteDate||'').split('T')[0] || new Date().toISOString().split('T')[0]);
 
     // ข้อมูลลูกค้า
@@ -1584,6 +1586,7 @@ async function _saveQuoteImpl(status) {
     PricingMode:document.getElementById('q-pricing-mode')?.value||'exclusive',
     DraftName:(document.getElementById('q-draft-name')?.value||'').trim(),
     DraftGroup:(document.getElementById('q-draft-group')?.value||'').trim(),
+    NetEstimate:typeof QuoteNetSummary!=='undefined'?JSON.stringify(QuoteNetSummary.values()):'',
     ...(typeof LocalFirst!=='undefined'&&LocalFirst.activeId()?{LocalDraftId:LocalFirst.activeId()}:{}),
     ClientName: document.getElementById('q-client').value || '(ไม่ระบุ)',
     ContactPerson: document.getElementById('q-contact').value,

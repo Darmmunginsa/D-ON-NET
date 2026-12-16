@@ -63,7 +63,7 @@ const LocalFirst=(()=>{
  async function open(id,revision){if(!mine())return;const g=groups.find(g=>g.id===id),r=g?.heads.find(r=>r.revision===revision);if(!r||r.kind!=='draft')return;
    if($('page-newquote').classList.contains('active')&&quoteItems.some(i=>i.name)&&!confirm('เปิด Draft นี้แทนฟอร์มปัจจุบัน? บันทึกงานก่อนสลับได้ด้วยปุ่ม Draft'))return;
    if(g.heads.length>1&&!confirm('พบการแก้ไขจากหลายเครื่อง เลือกใช้เวอร์ชันนี้เป็นฐาน? เมื่อบันทึก ระบบจะใช้เวอร์ชันที่เลือกเป็นฉบับหลัก'))return;
-   restoring=true;editingQuoteId='local:'+id;showPage('newquote',null);editingQuoteId=null;const s=r.snapshot;if($('q-draft-group'))$('q-draft-group').value='';
+   restoring=true;editingQuoteId='local:'+id;showPage('newquote',null);editingQuoteId=null;const s=r.snapshot;if(typeof QuoteNetSummary!=='undefined')QuoteNetSummary.restore({});if($('q-draft-group'))$('q-draft-group').value='';
    for(const [id,v]of Object.entries(s.fields)){const el=$(id);if(el&&el.type!=='file'){el.value=v.value;if(['checkbox','radio'].includes(el.type))el.checked=!!v.checked;}}
    quoteItems=clone(s.items);currentQuoteSignature=s.signature||'';applyZoneFonts(s.fonts);setRowSpacingState(s.spacing);setColVisible({...s.columns,__lines:s.columnLines!==false});
    if(typeof _mergeSourceIds!=='undefined')_mergeSourceIds=clone(s.mergeSources||[]);if(typeof _dupSourceId!=='undefined')_dupSourceId=s.duplicateSource||null;if(typeof _nqProjectId!=='undefined')_nqProjectId=s.project||null;
