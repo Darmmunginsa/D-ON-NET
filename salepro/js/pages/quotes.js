@@ -1095,7 +1095,7 @@ function globalDiscAmt(sub) {
 function calcTotals() {
   const sub = quoteItems.reduce((a, i) => a + lineTotal(i), 0);
   const discAmt = globalDiscAmt(sub);
-  const after = sub - discAmt;
+  const after = Math.round((sub - discAmt)*100)/100;
   const inclusive=document.getElementById('q-pricing-mode')?.value==='inclusive';
   const base=inclusive?Math.round(after/1.07*100)/100:after;
   const vat = inclusive?Math.round((after-base)*100)/100:Math.round(after*0.07*100)/100;

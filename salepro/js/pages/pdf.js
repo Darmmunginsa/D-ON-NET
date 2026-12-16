@@ -65,7 +65,7 @@ function buildCurrentQuoteData() {
     ContractStartDate: document.getElementById('q-start').value||'',
     ContractEndDate: document.getElementById('q-end').value||''
   };
-  const d = buildPDFData(fakeQ, quoteItems.map(i=> i.type==='group' ? {__group:true, groupTitle:i.title, align:i.align||'left', rowH:i.rowH} : i.type==='blank' ? {__blank:true, rowH:i.rowH} : i.type==='pagebreak' ? {__pagebreak:true} : i.type==='note' ? {__note:true, noteText:i.text} : i.asHeader ? {__group:true, groupTitle:i.name, rowH:i.rowH} : {No:i.no||'', PartNumber:i.pn||'', Title:i.name, Quantity:i.qty, Unit:i.unit, PriceRaw:i.price, UnitPrice:priceNum(i), DiscountPct:i.disc, Description:i.desc||'', rowH:i.rowH}));
+  const d = buildPDFData(fakeQ, quoteItems.map(i=> i.type==='group' ? {__group:true, groupTitle:i.title, align:i.align||'left', rowH:i.rowH} : i.type==='blank' ? {__blank:true, rowH:i.rowH} : i.type==='pagebreak' ? {__pagebreak:true} : i.type==='note' ? {__note:true, noteText:i.text} : i.asHeader ? {__group:true, groupTitle:i.name, rowH:i.rowH} : {No:i.no||'', PartNumber:i.pn||'', Title:i.name, Quantity:i.qty, Unit:i.unit, PriceRaw:i.price, UnitPrice:priceNum(i), DiscountPct:i.disc, Description:i.desc||'', rowH:i.rowH}),{mode:document.getElementById('g-disc-mode')?.value||'pct',value:Number(document.getElementById('g-disc')?.value)||0});
   d.zoneFonts = { ...zoneFont };   // ใช้ค่าฟอนต์ที่กำลังตั้งอยู่ในฟอร์ม
   d.cols = { pn:true, ...colVisible };       // คอลัมน์ที่กำลังแสดงอยู่ในฟอร์ม
   d.colLines = (typeof colLines !== 'undefined') ? !!colLines : false;
@@ -108,7 +108,7 @@ async function buildSavedQuotePDFData(id, options = {}) {
   const _qdEN = (typeof getQuoteDocEN === 'function') ? getQuoteDocEN(id) : {};
   q.ClientNameEN = _qdEN.nameEN || '';
   q.CustomerAddressEN = _qdEN.addrEN || '';
-  const d = buildPDFData(q, items);
+  const d = buildPDFData(q, items,typeof getQuoteDisc==='function'?getQuoteDisc(id):null);
   d.zoneFonts = getQuoteZoneFonts(id) || { ...ZONE_FONT_DEFAULT };   // ฟอนต์รายใบ
   d.cols = { pn:true, qty:true, unit:true, price:true, disc:true, total:true, ...(getQuoteCols(id) || {}) };   // คอลัมน์รายใบ (pn default = แสดง)
   d.colLines = !!d.cols.__lines;
@@ -139,16 +139,16 @@ async function buildSavedQuotePDFData(id, options = {}) {
 
 async function showPDFForQuote(id){const d=await buildSavedQuotePDFData(id);document.getElementById('pdf-content').innerHTML=renderPDFHTML(d);openModal('pdf-modal');}
 
-function buildPDFData(q, items) {
+function buildPDFData(q, items, discountSpec) {
   const _qn = v => v !== '' && v !== null && v !== undefined && !isNaN(parseFloat(v)) && isFinite(v);
   const sub = (items||[]).reduce((a,i)=>(i.__group||i.__blank||i.__pagebreak||i.__note)?a:(_qn(i.Quantity)?a+(parseFloat(i.Quantity)*(i.UnitPrice||0)*(1-(i.DiscountPct||0)/100)):a),0);
-  const disc = (q.DiscountPct||0)/100;
-  const after = sub*(1-disc);
+  const discAmt=discountSpec?.mode==='amt'?Math.min(Math.max(0,Number(discountSpec.value)||0),sub):sub*Math.min(100,Math.max(0,Number(discountSpec?.value??q.DiscountPct)||0))/100;
+  const after = Math.round((sub-discAmt)*100)/100;
   const inclusive=q.PricingMode==='inclusive';
   const base=inclusive?Math.round(after/1.07*100)/100:after;
   const vat=inclusive?Math.round((after-base)*100)/100:Math.round(after*0.07*100)/100;
-  const grand = q.TotalAmount || (inclusive?after:after+vat);
-  return {q,items:items||[],sub,discAmt:sub*disc,after,vat,grand};
+  const grand = q.TotalAmount || Math.round((inclusive?after:after+vat)*100)/100;
+  return {q,items:items||[],sub,discAmt,after,base,vat,grand};
 }
 
 // #5 แปลง Terms เป็นตาราง 3 คอลัมน์: บรรทัดที่เป็น "หัวข้อ : รายละเอียด" จัดชิดคอลัมน์ให้สวย
