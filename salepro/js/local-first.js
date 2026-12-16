@@ -63,7 +63,7 @@ const LocalFirst=(()=>{
  async function open(id,revision){if(!mine())return;const g=groups.find(g=>g.id===id),r=g?.heads.find(r=>r.revision===revision);if(!r||r.kind!=='draft')return;
    if($('page-newquote').classList.contains('active')&&quoteItems.some(i=>i.name)&&!confirm('เปิด Draft นี้แทนฟอร์มปัจจุบัน? บันทึกงานก่อนสลับได้ด้วยปุ่ม Draft'))return;
    if(g.heads.length>1&&!confirm('พบการแก้ไขจากหลายเครื่อง เลือกใช้เวอร์ชันนี้เป็นฐาน? เมื่อบันทึก ระบบจะใช้เวอร์ชันที่เลือกเป็นฉบับหลัก'))return;
-   restoring=true;editingQuoteId='local:'+id;showPage('newquote',null);editingQuoteId=null;const s=r.snapshot;
+   restoring=true;editingQuoteId='local:'+id;showPage('newquote',null);editingQuoteId=null;const s=r.snapshot;if($('q-draft-group'))$('q-draft-group').value='';
    for(const [id,v]of Object.entries(s.fields)){const el=$(id);if(el&&el.type!=='file'){el.value=v.value;if(['checkbox','radio'].includes(el.type))el.checked=!!v.checked;}}
    quoteItems=clone(s.items);currentQuoteSignature=s.signature||'';applyZoneFonts(s.fonts);setRowSpacingState(s.spacing);setColVisible({...s.columns,__lines:s.columnLines!==false});
    if(typeof _mergeSourceIds!=='undefined')_mergeSourceIds=clone(s.mergeSources||[]);if(typeof _dupSourceId!=='undefined')_dupSourceId=s.duplicateSource||null;if(typeof _nqProjectId!=='undefined')_nqProjectId=s.project||null;
@@ -78,6 +78,13 @@ const LocalFirst=(()=>{
    const group=groups.find(g=>g.id===id),r=group?.heads.find(r=>r.revision===revision);if(!r||r.kind!=='draft')throw Error('Draft เปลี่ยนแล้ว กรุณาเปิดลิ้นชักใหม่');
    const data=clone(r.snapshot);data.fields['q-draft-name']={value:name,checked:false};const next=await engine.save(id,[r.revision],data);
    if(active?.draftId===id&&active.revision===r.revision){const parents=active.resolvedParents?.map(p=>p===r.revision?next.revision:p);Object.assign(active,next);if(parents)active.resolvedParents=parents;if($('q-draft-name'))$('q-draft-name').value=name;}
+   await status();flush();
+ }
+ async function setGroup(id,revision,name){
+   if(!mine())throw Error('กรุณาเข้าสู่ระบบก่อน');name=String(name||'').trim();if(name.length>80)throw Error('ชื่อกลุ่มไม่เกิน 80 ตัวอักษร');await saving.catch(()=>{});await refreshGroups();
+   const group=groups.find(g=>g.id===id),r=group?.heads.find(r=>r.revision===revision);if(!r||r.kind!=='draft')throw Error('Draft เปลี่ยนแล้ว กรุณาเปิดลิ้นชักใหม่');
+   const data=clone(r.snapshot);data.fields['q-draft-group']={value:name,checked:false};const next=await engine.save(id,[r.revision],data);
+   if(active?.draftId===id&&active.revision===r.revision){const parents=active.resolvedParents?.map(p=>p===r.revision?next.revision:p);Object.assign(active,next);if(parents)active.resolvedParents=parents;if($('q-draft-group'))$('q-draft-group').value=name;}
    await status();flush();
  }
  async function remove(id){
@@ -98,5 +105,5 @@ const LocalFirst=(()=>{
  window.addEventListener('online',()=>flush());window.addEventListener('offline',()=>{error='ออฟไลน์ · เก็บ Draft ในเครื่อง';status();});
  window.addEventListener('beforeunload',event=>{if(dirty||localWrites){event.preventDefault();event.returnValue='';}});
  setInterval(()=>{if(mine())flush();},45000);
- return {initialize,remember,captureAppearance,cacheWrite,editorChanged,save,open,copyDraft,importCopy:copyRecord,rename,remove,flush,reset,pause,beforeSubmit,submitted,refreshGroups,ready:mine,activeId:()=>active?.draftId||'',cards:()=>mine()?groups.flatMap(g=>g.heads.filter(r=>r.kind==='draft').map(r=>({id:'local:'+r.revision,LocalDraftId:g.id,LocalRevision:r.revision,LocalConflict:g.heads.length>1,DraftName:r.snapshot.fields['q-draft-name']?.value||'',Status:'Draft',Title:'',ClientName:r.snapshot.fields['q-client']?.value||'ยังไม่ระบุลูกค้า',SaleEmail:account,QuoteDate:r.snapshot.fields['q-date']?.value||'',TotalAmount:0,Note:'บันทึก '+r.at+(g.heads.length>1?' · มีหลายเวอร์ชัน':''),UpdatedAt:r.at}))):[]};
+ return {initialize,remember,captureAppearance,cacheWrite,editorChanged,save,open,copyDraft,importCopy:copyRecord,rename,setGroup,remove,flush,reset,pause,beforeSubmit,submitted,refreshGroups,ready:mine,activeId:()=>active?.draftId||'',cards:()=>mine()?groups.flatMap(g=>g.heads.filter(r=>r.kind==='draft').map(r=>({id:'local:'+r.revision,LocalDraftId:g.id,LocalRevision:r.revision,LocalConflict:g.heads.length>1,DraftName:r.snapshot.fields['q-draft-name']?.value||'',DraftGroup:r.snapshot.fields['q-draft-group']?.value||'',Status:'Draft',Title:'',ClientName:r.snapshot.fields['q-client']?.value||'ยังไม่ระบุลูกค้า',SaleEmail:account,QuoteDate:r.snapshot.fields['q-date']?.value||'',TotalAmount:0,Note:'บันทึก '+r.at+(g.heads.length>1?' · มีหลายเวอร์ชัน':''),UpdatedAt:r.at}))):[]};
 })();
