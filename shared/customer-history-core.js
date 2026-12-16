@@ -22,7 +22,7 @@
    if(!row||String(row.Title||'').startsWith('__')||extra?.asHeader)return null;
    const ex=extra||{},price=ex.travel?ex.travel.basePrice:(ex.price!==undefined&&ex.price!==''?ex.price:row.UnitPrice);
    if(ex.travel&&(price===null||price===undefined||price===''||!Number.isFinite(Number(price))||Number(price)<0))throw Error('ข้อมูลราคาเดิมก่อนรวมค่าเดินทางไม่ครบ กรุณาตรวจต้นทาง');
-   return {id,type:'item',no:'',pn:ex.pn||'',name:row.Title||'',desc:row.Description||'',qty:ex.qtyRaw!==undefined&&ex.qtyRaw!==''?ex.qtyRaw:row.Quantity??'',unit:row.Unit||'ชิ้น',price:price??'',disc:Number(row.DiscountPct)||0,cost:Number(ex.cost)||0,vendorId:ex.vendorId||'',catalogId:String(ex.catalogId||''),internalNotes:String(ex.internalNotes||''),travel:null};
+   return {id,type:'item',no:'',pn:ex.pn||'',name:row.Title||'',desc:row.Description||'',qty:ex.qtyRaw!==undefined&&ex.qtyRaw!==''?ex.qtyRaw:row.Quantity??'',unit:row.Unit||'ชิ้น',price:price??'',disc:Number(row.DiscountPct)||0,cost:Number(ex.cost)||0,vendorId:ex.vendorId||'',catalogId:String(ex.catalogId||''),internalNotes:String(ex.internalNotes||''),travel:null,travelExcluded:ex.travelExcluded===true};
  }
  const api={resolve,matches,toItem};if(typeof module==='object'&&module.exports)module.exports=api;else root.CustomerHistoryCore=api;
 })(globalThis);

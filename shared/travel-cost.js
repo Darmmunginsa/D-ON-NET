@@ -19,7 +19,7 @@
   const km=Number(input.km);if(!String(input.km).trim()||!Number.isFinite(km)||km<=0||km>3000)throw Error('ระบุระยะทางขับรถเที่ยวเดียวมากกว่า 0 และไม่เกิน 3,000 กม.');
   const amount=round(km*s.rate*s.trips);if(!Number.isFinite(amount))throw Error('ค่าเดินทางสูงเกินขนาดตัวเลขที่รองรับ');return {...s,km,amount,area:'outside'};
  }
- function eligible(item){return item?.type==='item'&&!item.asHeader&&text(item.name)&&Number(item.qty)===1&&Number(item.disc||0)===0&&String(item.price).trim()!==''&&Number.isFinite(Number(item.price))&&Number(item.price)>=0;}
+ function eligible(item){return item?.type==='item'&&!item.travelExcluded&&!item.asHeader&&text(item.name)&&Number(item.qty)===1&&Number(item.disc||0)===0&&String(item.price).trim()!==''&&Number.isFinite(Number(item.price))&&Number(item.price)>=0;}
  function remove(items){for(const it of items)if(it.travel){it.price=it.travel.basePrice;delete it.travel;}}
  function apply(items,id,result,context){
   if(result.amount===0){remove(items);return;}
@@ -28,7 +28,7 @@
   it.price=round(base+result.amount);it.travel={version:1,basePrice:base,amount:result.amount,chargedPrice:it.price,...result,...context,source:'manual-google-maps',at:new Date().toISOString()};
  }
 
- function eligibleAll(it){return it?.type==='item'&&!it.asHeader&&text(it.name)&&Number.isFinite(Number(it.qty))&&Number(it.qty)>0&&String(it.price??'').trim()!==''&&Number.isFinite(Number(it.price))&&Number(it.price)>=0&&Number.isFinite(Number(it.disc||0))&&Number(it.disc||0)>=0&&Number(it.disc||0)<=100;}
+ function eligibleAll(it){return it?.type==='item'&&!it.travelExcluded&&!it.asHeader&&text(it.name)&&Number.isFinite(Number(it.qty))&&Number(it.qty)>0&&String(it.price??'').trim()!==''&&Number.isFinite(Number(it.price))&&Number(it.price)>=0&&Number.isFinite(Number(it.disc||0))&&Number(it.disc||0)>=0&&Number(it.disc||0)<=100;}
  function applyAll(items,result,context){
   if(result.amount===0){remove(items);return;}
   const rows=items.filter(eligibleAll);if(!rows.length)throw Error('ต้องมีรายการสินค้า/บริการที่มีจำนวนและราคาตัวเลขก่อนรวมค่าเดินทาง');
