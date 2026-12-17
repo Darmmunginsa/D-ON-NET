@@ -1576,6 +1576,16 @@ async function saveQuote(status,options={}){
     return id;
   }catch(e){toast(e.message,'error');}finally{_quoteSaveBusy=false;}
 }
+async function saveQuoteEditorSettings(quoteId,itemExtra){
+ const actor=currentUser?.email,value=id=>document.getElementById(id)?.value||'',total=calcTotals(),cost=(quoteItems||[]).reduce((sum,it)=>it?.type==='item'?sum+(Number(it.cost)||0)*(parseFloat(it.qty)||0):sum,0),entries={};
+ const put=(prefix,v)=>entries[prefix+'_'+quoteId]=v;
+ put('QuoteItemExtra',JSON.stringify(itemExtra));put('QuoteMargin',JSON.stringify({cost:Math.round(cost*100)/100,sell:Math.round((total.base??total.after??0)*100)/100}));
+ put('ZoneFonts',JSON.stringify(zoneFont));put('QuoteValidity',value('q-validity'));put('QuoteTag',value('q-tag').trim());put('QuoteSource',value('q-source'));put('QuoteFax',value('q-cust-fax'));put('QuoteDocEN',JSON.stringify({nameEN:value('q-client-en').trim(),addrEN:value('q-cust-address-en').trim()}));put('QuoteDisc',JSON.stringify({mode:value('g-disc-mode')||'pct',value:Number(value('g-disc'))||0}));put('QuoteCols',JSON.stringify({...colVisible,__lines:colLines,__pricePeriod:typeof pricePeriod==='undefined'?'':pricePeriod}));put('QuoteRowH',JSON.stringify(quoteItems.map(it=>it.rowH||0)));put('QuoteSpacing',JSON.stringify(rowSpacing));
+ const rows=await getListItems(CONFIG.lists.settings),assertActor=()=>{if(currentUser?.email!==actor)throw Error('บัญชีเปลี่ยนก่อนบันทึกค่าประกอบ กรุณาตรวจใบเสนอราคา');};assertActor();
+ const result=await QuoteSettingsSave.save({entries,existing:rows,create:async fields=>{assertActor();return createListItem(CONFIG.lists.settings,fields);},update:async(id,fields)=>{assertActor();return updateListItem(CONFIG.lists.settings,id,fields);}});assertActor();
+ _settingsCache=[...(_settingsCache||[]).filter(row=>row._srcList&&row._srcList!==CONFIG.lists.settings),...result.rows.map(row=>({...row,_srcList:CONFIG.lists.settings}))];
+ if(result.failures.length)throw Error('ค่าประกอบใบเสนอราคาบันทึกไม่ครบ '+result.failures.length+' รายการ กรุณากดบันทึกอีกครั้ง');return result;
+}
 async function _saveQuoteImpl(status) {
   if (!currentUser) { toast('กรุณา Login ก่อน', 'error'); return; }
   if(typeof TravelQuote!=='undefined'){try{TravelQuote.validate();}catch(e){toast(e.message,'error');return;}}
@@ -1696,6 +1706,9 @@ async function _saveQuoteImpl(status) {
       if (typeof createListItemsBulk === 'function') await createListItemsBulk(CONFIG.lists.quoteItems, _rows);
       else { for (const r of _rows) await createListItem(CONFIG.lists.quoteItems, r); }   // fallback
     }
+    const _tagVal = (document.getElementById('q-tag')?.value || '').trim();
+    if(typeof QuoteSettingsSave!=='undefined')await saveQuoteEditorSettings(quoteId,itemExtra);
+    else {
     await saveQuoteItemExtra(quoteId, itemExtra);
     // snapshot กำไร/ต้นทุน (ใช้กับ margin% เงื่อนไขอนุมัติ + Sale Result)
     try {
@@ -1716,6 +1729,7 @@ async function _saveQuoteImpl(status) {
     await saveQuoteCols(quoteId);
     await saveQuoteRowH(quoteId);
     await saveQuoteSpacing(quoteId);
+    }
     // อัปเดต local cache แทน syncAll ทั้งก้อน
     const savedId = quoteId;
     _lastSavedQuoteId = savedId;
