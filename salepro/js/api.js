@@ -51,7 +51,7 @@ function _sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
 // wrapper: โชว์ progress overlay เฉพาะ action ที่ "เขียนข้อมูล" (ไม่ใช่ list)
 var _quietWrite = false;   // true = บันทึกเงียบ (ไม่โชว์ save bar) — ใช้กับ auto-save ตอนพิมพ์/เลือก
 async function _call(payload) {
-  const write = payload && payload.action && payload.action !== 'list' && payload.action !== 'multiList' && !_quietWrite;
+  const write = payload && payload.action && payload.action !== 'list' && payload.action !== 'multiList' && !(payload.action==='customerDocuments'&&['plan','list'].includes(payload.op)) && !_quietWrite;
   if (!write) return _callRaw(payload);
   _saveStart(); let ok = false;
   try { const d = await _callRaw(payload); ok = true; return d; }

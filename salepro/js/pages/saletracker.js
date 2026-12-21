@@ -1645,6 +1645,7 @@ function renderCDEditor() {
   const noPrice=(kind==='tempdelivery');
   const esc=escHtml;
   let h='';
+  if(!_cdExternal&&typeof CustomerDocumentRegistry!=='undefined')h+=CustomerDocumentRegistry.statusHTML(_cdQCache,kind);
   // ชนิดเอกสาร + สำเนา (สลับได้ในพรีวิว)
   const kinds=_cdExternal?.kinds||(_cdExternal?[['billing','ใบวางบิล']]:[['delivery','ใบส่งของ/ใบแจ้งหนี้'],['tax','ใบกำกับภาษี'],['receipt','ใบเสร็จรับเงิน'],['tempdelivery','ใบส่งของชั่วคราว']]);
   h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">ชนิดเอกสาร</div>';
@@ -1826,11 +1827,11 @@ function openCDPreview(kind, copy, external){
   document.body.appendChild(ov);
   function close(){if(_cdExternal?.isDirty()&&!confirm('ยังไม่ได้บันทึกการจัดหน้า ต้องการปิดโดยไม่บันทึกหรือไม่?'))return;const external=_cdExternal;if(!external&&(_cdManT||_cdColWT||_docManualSaveT))saveSTDealData();clearTimeout(_cdManT);clearTimeout(_cdColWT);clearTimeout(_docManualSaveT);_cdManT=_cdColWT=_docManualSaveT=null;document.getElementById('_cdPaste')?.remove();ov.remove(); _cdPreview=null;_cdExternal=null; document.removeEventListener('keydown',onKey);if(external)return; if(typeof renderCustPOTab==='function')renderCustPOTab(); }
   function onKey(e){ if(e.key==='Escape'){ e.stopPropagation(); close(); } }
-  printBtn.onclick=function(){try{_cdPrintHTML(_cdBuildHtml());}catch(e){toast(e.message,'error');}};
+  printBtn.onclick=function(){if(typeof CustomerDocumentRegistry==='undefined')return toast('ระบบทะเบียนเลขเอกสารยังโหลดไม่ครบ กรุณาโหลดหน้าใหม่','error');CustomerDocumentRegistry.confirmAndPrint(_cdQCache,_cdPreview.kind,stDealData.docManual||{},_cdBuildHtml).catch(e=>toast(e.message,'error'));};
   closeBtn.onclick=close;
   document.addEventListener('keydown',onKey);
 }
-function _cdPrintHTML(html){const w=window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกป๊อปอัป — โปรดอนุญาตแล้วลองใหม่','error');return;}w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{const fixed=w.document.querySelector('[data-fixed-receipt]');if(fixed&&[...fixed.querySelectorAll('.receipt-items,.receipt-copy')].some(el=>el.scrollHeight>el.clientHeight+2)){toast('รายละเอียดมากเกินพื้นที่ใบเสร็จ กรุณาลดบรรทัดหรือย่อข้อความก่อนพิมพ์','error');w.close();return;}w.focus();w.print();}catch(_){}},500);}
+function _cdPrintHTML(html,preparedWindow){const w=preparedWindow||window.open('','_blank');if(!w){toast('เบราว์เซอร์บล็อกป๊อปอัป — โปรดอนุญาตแล้วลองใหม่','error');return;}w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{try{const fixed=w.document.querySelector('[data-fixed-receipt]');if(fixed&&[...fixed.querySelectorAll('.receipt-items,.receipt-copy')].some(el=>el.scrollHeight>el.clientHeight+2)){toast('รายละเอียดมากเกินพื้นที่ใบเสร็จ กรุณาลดบรรทัดหรือย่อข้อความก่อนพิมพ์','error');w.close();return;}w.focus();w.print();}catch(_){}},500);}
 
 // ── ขอข้ามการรับ PO (ต้องผ่านการอนุมัติจาก Approver ก่อนออกเอกสารได้) ──
 function _stTimeline(text, type) {
@@ -1941,6 +1942,7 @@ const CUST_DOC_COPIES = {
 
 // เลขรันเอกสาร: ใช้เลขที่ Auto กำหนดไว้ (q._docSeq) — ถ้ายังไม่มี fallback เป็นเลขท้ายใบเสนอราคา
 function custDocNo(q) {
+  if(typeof CustomerDocumentRegistry!=='undefined')return 'รอยืนยันออกเลข';
   const seq = (q && q._docSeq != null) ? q._docSeq : ((String(q.Title || q.id || '').match(/(\d+)\s*$/) || [])[1] || 1);
   const tail = String(seq);
   const now = new Date();
@@ -1959,25 +1961,14 @@ function custDocNo(q) {
     .replace(/{NO}/g, tail);
 }
 
-// กำหนดเลขรันเอกสารแบบ Auto (0001, 0002, ...) ต่อ 1 ใบเสนอราคา — เก็บถาวรใน Settings, พิมพ์ซ้ำได้เลขเดิม
-async function ensureCustDocSeq(q) {
-  const key = 'CustDocNo_' + q.id;
-  const cache = _settingsCache || [];
-  const ex = cache.find(function(i){ return i.Title === key; });
-  if (ex && ex.Value) return parseInt(ex.Value, 10);
-  const cItem = cache.find(function(i){ return i.Title === 'CustDocCounter'; });
-  const next = ((cItem && cItem.Value) ? parseInt(cItem.Value, 10) : 0) + 1;
-  await saveSettingItem('CustDocCounter', String(next));   // เพิ่มตัวนับกลาง
-  await saveSettingItem(key, String(next));                // ผูกเลขกับใบเสนอราคานี้ถาวร
-  return next;
-}
-
+// เลขจริงออกจากทะเบียนฝั่ง server หลังยืนยันก่อนพิมพ์เท่านั้น
 async function printCustomerDoc(kind, copy) {
   if (!copy) copy = document.getElementById('cpo-copy') ? document.getElementById('cpo-copy').value : 'customer';
   const q = quotesData.find(function(x){ return x.id === stQuoteId; });
   if (!q) { toast('ไม่พบข้อมูลใบเสนอราคา', 'error'); return; }
   toast('กำลังสร้างเอกสาร...', 'info');
-  try { q._docSeq = await ensureCustDocSeq(q); } catch(e) { console.warn('doc seq', e.message); }
+  if(typeof CustomerDocumentRegistry==='undefined')return toast('ระบบทะเบียนเลขเอกสารยังโหลดไม่ครบ กรุณาโหลดหน้าใหม่','error');
+  try{await CustomerDocumentRegistry.hydrate(q,kind);}catch(e){toast(e.message,'error');return;}
   if (typeof loadCustomers === 'function') { try { await loadCustomers(); } catch(e) {} }
   else if (typeof loadCustomerCodes === 'function') { loadCustomerCodes(); }
   _cdItemsCache = await getQuoteItemsForST(true);
@@ -2047,7 +2038,8 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
   const F_HEAD = "'Leelawadee UI','Tahoma','Angsana New',sans-serif";    // ยกเว้น: ชื่อบริษัทหัวเอกสาร (ตัวหนาตามรูป)
   const F_ADDR = "'Angsana New','Sarabun',serif";                        // ที่อยู่บริษัทหัวเอกสาร: Angsana New
   const copy = CUST_DOC_COPIES[copyKey] || CUST_DOC_COPIES.customer;
-  const today = fmtDate(kind==='billing' ? q._billing.date : new Date());
+  const registeredDate=kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined'?CustomerDocumentRegistry.date(q,kind):'';
+  const today = fmtDate(kind==='billing' ? q._billing.date : registeredDate||new Date());
   // เลขเอกสาร: คำนำหน้าปรับได้จากตั้งค่าบริษัท (ค่าเริ่มต้น IV/RV/TAX)
   const _reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const PFX_IV=((co.DocPfxIV||'').trim()||'IV'), PFX_RV=((co.DocPfxRV||'').trim()||'RV'), PFX_TAX=((co.DocPfxTAX||'').trim()||'TAX');
@@ -2059,6 +2051,7 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
   if (manual && manual.hardware) _ovPfx=PFX_TAX;
   else if (manual && manual.pfxKey){ const r=(co.DocTypes||[]).find(t=>t&&t.key===manual.pfxKey); if(r&&(r.prefix||'').trim()) _ovPfx=r.prefix.trim(); }
   if (_ovPfx) docNo = docNo.replace(new RegExp(_reEsc(PFX_IV)+'|'+_reEsc(PFX_RV),'i'), _ovPfx);
+  if(kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined')docNo=CustomerDocumentRegistry.number(q,kind);
   const poRef = po.poNumber || q.PONumber || '-';
   const isReceipt = kind === 'receipt';
   const isTax = kind === 'tax';
@@ -2354,8 +2347,8 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
     +'.cd-page:last-of-type{page-break-after:auto;break-after:auto}thead{display:table-header-group}tr{page-break-inside:avoid}.doc-foot{page-break-inside:avoid}'
     +'@media screen{.cd-page{width:210mm;max-width:100%;margin:0 auto 10px;box-shadow:0 2px 14px rgba(0,0,0,.18)}}'
     +'@media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:0}button{display:none!important}.no-print{display:none!important}.cd-page{box-shadow:none;margin:0}}</style>'
-    +'</head><body>'+pagesHtml
-    +(kind==='billing'?'':'<div class="no-print" style="text-align:center;margin:4px auto 18px;max-width:210px"><button onclick="window.print()" style="padding:8px 24px;background:'+NAVY+';color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer">🖨 พิมพ์ / บันทึก PDF</button></div>')
+    +'</head><body>'+(kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined'&&CustomerDocumentRegistry.draft(q,kind)?'<div style="position:fixed;inset:42% 0 auto;text-align:center;font:bold 32px Tahoma;color:#a16207;opacity:.18;transform:rotate(-23deg);pointer-events:none;z-index:100">DRAFT · ยังไม่ออกเลขเอกสาร</div>':'')+pagesHtml
+    +(kind==='billing'||typeof CustomerDocumentRegistry!=='undefined'?'':'<div class="no-print" style="text-align:center;margin:4px auto 18px;max-width:210px"><button onclick="window.print()" style="padding:8px 24px;background:'+NAVY+';color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer">🖨 พิมพ์ / บันทึก PDF</button></div>')
     // ปรับความยาวชื่อบริษัท 2 แถวให้เสมอกัน (ทุกหน้า): ยืด letter-spacing ของอังกฤษให้เท่าความกว้างของไทย
     +'<script>(function(){function eq(){var ths=document.querySelectorAll("._cnTh"),ens=document.querySelectorAll("._cnEn");for(var k=0;k<ths.length;k++){var th=ths[k],en=ens[k];if(!th||!en)continue;en.style.letterSpacing="0px";var t=th.getBoundingClientRect().width,e=en.getBoundingClientRect().width,n=(en.textContent||"").length;if(n>1){var ls=(t-e)/(n-1);if(ls<-0.6)ls=-0.6;if(ls>6)ls=6;en.style.letterSpacing=ls+"px";}}}if(document.fonts&&document.fonts.ready){document.fonts.ready.then(eq);}eq();setTimeout(eq,120);})();<\/script>'
     +'</body></html>';
