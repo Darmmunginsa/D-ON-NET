@@ -438,12 +438,12 @@ function renderItems() {
             <input type="number" class="row-h-input" min="0" value="${it.rowH||''}" placeholder="สูง" title="ความสูงแถว (px) — เว้นว่าง = อัตโนมัติ" onchange="setRowHeight(${it.id},this.value)">
           </div></td>`;
       if (it.type === 'group') {
-        return `<tr data-id="${it.id}" class="group-row" draggable="true" style="${hStyle}"
+        return `<tr data-id="${it.id}" class="group-row" draggable="false" style="${hStyle}"
           ondragstart="itemDragStart(event,${it.id})"
           ondragover="itemDragOver(event)"
           ondrop="itemDrop(event,${it.id})"
           ondragend="itemDragEnd(event)">
-          <td class="drag-handle" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)">
+          <td class="drag-handle" draggable="true" aria-label="ลากเพื่อเรียงรายการ" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)">
             <svg viewBox="0 0 10 16" fill="currentColor" width="10" height="16" style="display:block;margin:auto;opacity:0.35"><circle cx="3" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="7" cy="13" r="1.5"/></svg>
           </td>
           <td style="width:66px"></td>
@@ -464,12 +464,12 @@ function renderItems() {
       }
       if (it.type === 'blank') {
         const delCell = `<td style="width:54px;vertical-align:top;padding-top:4px"><button class="action-btn" onclick="removeItem(${it.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></td>`;
-        return `<tr data-id="${it.id}" class="blank-row" draggable="true"
+        return `<tr data-id="${it.id}" class="blank-row" draggable="false"
           ondragstart="itemDragStart(event,${it.id})"
           ondragover="itemDragOver(event)"
           ondrop="itemDrop(event,${it.id})"
           ondragend="itemDragEnd(event)">
-          <td class="drag-handle" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง">
+          <td class="drag-handle" draggable="true" aria-label="ลากเพื่อเรียงรายการ" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง">
             <svg viewBox="0 0 10 16" fill="currentColor" width="10" height="16" style="display:block;margin:auto;opacity:0.35"><circle cx="3" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="7" cy="13" r="1.5"/></svg>
           </td>
           <td colspan="8" style="padding:2px 4px">
@@ -479,12 +479,12 @@ function renderItems() {
         </tr>`;
       }
       if (it.type === 'pagebreak') {
-        return `<tr data-id="${it.id}" class="pagebreak-row" draggable="true"
+        return `<tr data-id="${it.id}" class="pagebreak-row" draggable="false"
           ondragstart="itemDragStart(event,${it.id})"
           ondragover="itemDragOver(event)"
           ondrop="itemDrop(event,${it.id})"
           ondragend="itemDragEnd(event)">
-          <td class="drag-handle" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง">
+          <td class="drag-handle" draggable="true" aria-label="ลากเพื่อเรียงรายการ" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง">
             <svg viewBox="0 0 10 16" fill="currentColor" width="10" height="16" style="display:block;margin:auto;opacity:0.35"><circle cx="3" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="7" cy="13" r="1.5"/></svg>
           </td>
           <td colspan="8" style="text-align:center;color:var(--accent2);font-size:11px;font-weight:600;letter-spacing:0.05em;background:repeating-linear-gradient(90deg,transparent,transparent 6px,rgba(79,142,247,0.12) 6px,rgba(79,142,247,0.12) 12px)">✂ — ตัวแบ่งหน้า / ขึ้นหน้าใหม่ใน PDF — ✂</td>
@@ -492,12 +492,12 @@ function renderItems() {
         </tr>`;
       }
       if (it.type === 'note') {
-        return `<tr data-id="${it.id}" class="note-row" draggable="true" style="${hStyle}"
+        return `<tr data-id="${it.id}" class="note-row" draggable="false" style="${hStyle}"
           ondragstart="itemDragStart(event,${it.id})"
           ondragover="itemDragOver(event)"
           ondrop="itemDrop(event,${it.id})"
           ondragend="itemDragEnd(event)">
-          <td class="drag-handle" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง">
+          <td class="drag-handle" draggable="true" aria-label="ลากเพื่อเรียงรายการ" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง">
             <svg viewBox="0 0 10 16" fill="currentColor" width="10" height="16" style="display:block;margin:auto;opacity:0.35"><circle cx="3" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="7" cy="13" r="1.5"/></svg>
           </td>
           <td colspan="8" style="padding:3px 6px">
@@ -523,10 +523,10 @@ function renderItems() {
             <button class="action-btn" onclick="removeItem(${it.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
             <input type="number" class="row-h-input" min="0" value="${it.rowH||''}" placeholder="สูง" title="ความสูงแถว (px)" onchange="setRowHeight(${it.id},this.value)">
           </div></td>`;
-      const dragTd = `<td class="drag-handle" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง"><svg viewBox="0 0 10 16" fill="currentColor" width="10" height="16" style="display:block;margin:auto;opacity:0.35"><circle cx="3" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="7" cy="13" r="1.5"/></svg></td>`;
+      const dragTd = `<td class="drag-handle" draggable="true" aria-label="ลากเพื่อเรียงรายการ" style="text-align:center;cursor:grab;padding:5px 2px;width:24px;color:var(--muted)" title="ลากเพื่อเรียง"><svg viewBox="0 0 10 16" fill="currentColor" width="10" height="16" style="display:block;margin:auto;opacity:0.35"><circle cx="3" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="7" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="7" cy="13" r="1.5"/></svg></td>`;
       // ── รายการที่ตั้งเป็นหัวข้อกลุ่ม: โชว์เฉพาะ Description กึ่งกลาง+ตัวหนา ไม่มีตัวเลข ──
       if (it.asHeader) {
-        return `<tr data-id="${it.id}" class="group-row" draggable="true" style="${hStyle}"
+        return `<tr data-id="${it.id}" class="group-row" draggable="false" style="${hStyle}"
           ondragstart="itemDragStart(event,${it.id})" ondragover="itemDragOver(event)" ondrop="itemDrop(event,${it.id})" ondragend="itemDragEnd(event)">
           ${dragTd}
           <td style="width:66px"></td>
@@ -540,7 +540,7 @@ function renderItems() {
           ${itemAction}
         </tr>`;
       }
-      return `<tr data-id="${it.id}" draggable="true" style="${hStyle}"
+      return `<tr data-id="${it.id}" draggable="false" style="${hStyle}"
         ondragstart="itemDragStart(event,${it.id})"
         ondragover="itemDragOver(event)"
         ondrop="itemDrop(event,${it.id})"

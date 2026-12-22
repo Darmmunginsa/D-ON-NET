@@ -4,21 +4,28 @@
 let dragSrcId = null;
 
 function itemDragStart(e, id) {
+  if (!e.target.closest?.('.drag-handle')) { e.preventDefault(); return; }
   dragSrcId = id;
   e.currentTarget.style.opacity = '0.4';
   e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', String(id));
 }
 function itemDragOver(e) {
+  if (dragSrcId === null) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
   document.querySelectorAll('#items-body tr').forEach(r => r.style.borderTop = '');
   e.currentTarget.style.borderTop = '2px solid var(--accent)';
 }
 function itemDrop(e, targetId) {
+  if (dragSrcId === null) return;
   e.preventDefault();
   document.querySelectorAll('#items-body tr').forEach(r => r.style.borderTop = '');
-  if (dragSrcId === targetId) return;
-  const srcIdx = quoteItems.findIndex(i => i.id === dragSrcId);
+  const sourceId = dragSrcId;
+  dragSrcId = null;
+  document.querySelectorAll('#items-body tr').forEach(r => r.style.opacity = '');
+  if (sourceId === targetId) return;
+  const srcIdx = quoteItems.findIndex(i => i.id === sourceId);
   const tgtIdx = quoteItems.findIndex(i => i.id === targetId);
   if (srcIdx < 0 || tgtIdx < 0) return;
   const [moved] = quoteItems.splice(srcIdx, 1);
@@ -26,6 +33,7 @@ function itemDrop(e, targetId) {
   renderItems();
 }
 function itemDragEnd(e) {
+  dragSrcId = null;
   e.currentTarget.style.opacity = '';
   document.querySelectorAll('#items-body tr').forEach(r => r.style.borderTop = '');
 }
@@ -2610,11 +2618,9 @@ async function reviseQuote(id) {
     if(!capabilities.revisionNumbering)throw Error('กรุณาอัปเดต Apps Script รุ่นรองรับเลข Revise ก่อนสร้างใบแก้ไข');
     toast('กำลังสร้างใบ Revise...', 'info');
 
-    let oldItems = [];
-    try {
-      const allItems = await getListItems(CONFIG.lists.quoteItems);
-      oldItems = allItems.filter(i => String(i.QuoteID) === String(id));
-    } catch(e) {}
+    // Read before creating the revision; a read failure must not create an empty copy.
+    const allItems = await getListItems(CONFIG.lists.quoteItems);
+    const oldItems = allItems.filter(i => String(i.QuoteID) === String(id));
 
     const newFields = {
       Title: newTitle, RevisionSourceId: String(id),
@@ -2637,14 +2643,16 @@ async function reviseQuote(id) {
 
 
     if (oldItems.length) {
-      await Promise.all(oldItems.map(it =>
-        createListItem(CONFIG.lists.quoteItems, {
-          Title: it.Title||'', QuoteID: newId,
-          Quantity: it.Quantity||1, Unit: it.Unit||'',
-          UnitPrice: it.UnitPrice||0, DiscountPct: it.DiscountPct||0,
-          LineTotal: it.LineTotal||0, Description: it.Description||''
-        })
-      ));
+      const rows = oldItems.map(it => ({
+        Title: it.Title||'', QuoteID: newId,
+        Quantity: it.Quantity ?? 1, Unit: it.Unit||'',
+        UnitPrice: it.UnitPrice||0, DiscountPct: it.DiscountPct||0,
+        LineTotal: it.LineTotal||0, Description: it.Description||''
+      }));
+      // One ordered batch preserves product, heading and note positions in the sheet.
+      // Older clients without the bulk helper must await each append in source order.
+      if (typeof createListItemsBulk === 'function') await createListItemsBulk(CONFIG.lists.quoteItems, rows);
+      else for (const row of rows) await createListItem(CONFIG.lists.quoteItems, row);
     }
 
     quotesData.push({ ...newFields, ...created, id: newId });
