@@ -551,7 +551,7 @@ function renderItems() {
         <td>
           <input value="${escHtml(it.name)}" onchange="updateItemText(${it.id},'name',this.value)" placeholder="ชื่อรายการ..." style="min-width:160px;margin-bottom:0.25em">
           <textarea class="autogrow" oninput="autoGrow(this)" onchange="updateItemText(${it.id},'desc',this.value)" placeholder="รายละเอียดเพิ่มเติม..." rows="1" style="width:100%;min-height:1.6em;resize:none;overflow:hidden;color:var(--muted);line-height:1.35">${escHtml(it.desc||'')}</textarea>
-          ${renderQuoteInternalNotes(it)}${it.serviceEstimate?`<button class="btn btn-sm" type="button" onclick="ServiceEstimator.open(${it.id})">ปรับต้นทุน / ราคาบริการ</button>`:''}
+          ${renderQuoteInternalNotes(it)}<button class="btn btn-sm" type="button" onclick="ServiceEstimator.open(${it.id})">ปรับต้นทุน / ราคาบริการ</button>
         </td>
         <td class="col-qty" style="width:70px;position:relative"><input value="${escHtml(String(it.qty ?? ''))}" placeholder="จำนวน" oninput="updateItemQtyRaw(${it.id},this.value)" style="text-align:center;padding-right:18px" title="ใส่ตัวเลข หรือข้อความ (เว้นว่างได้) — ข้อความไม่นำไปคำนวณ">${_blankDot}</td>
         <td class="col-unit" style="width:70px;position:relative"><input value="${escHtml(it.unit)}" onchange="updateItemText(${it.id},'unit',this.value)" style="padding-right:18px">${_blankDot}</td>
