@@ -46,6 +46,8 @@ async function syncAll(){
 }
 async function syncAllLatest(expectedEmail) {
   _startupFreshEmail='';
+  const catalogTicket=typeof CatalogLocal!=='undefined'&&CatalogLocal?CatalogLocal.ticket():null;
+  if(typeof CatalogLocal!=='undefined'&&CatalogLocal)CatalogLocal.loading();
   toast('กำลังซิงค์ข้อมูล...', 'info');
   try {
     await BasketPersistence.idle();
@@ -69,7 +71,7 @@ async function syncAllLatest(expectedEmail) {
       if(CONFIG.lists.customers)customerData=await getListItems(CONFIG.lists.customers);
     }
     if(syncEmail()!==expectedEmail)return false;
-    catalogData = catData;
+    if(typeof CatalogLocal==='undefined'||!CatalogLocal||CatalogLocal.current(catalogTicket))catalogData = catData;
     // รวม Settings (ฝั่งขาย) + ProcurementData (ฝั่งจัดซื้อ) เป็น cache เดียว โดยลิสต์จัดซื้อ "ชนะ" ถ้า Title ซ้ำ
     _settingsCache = [...new Map((settingsData||[]).map(i=>[i.Title,{...i,_srcList:CONFIG.lists.settings}])).values()];
     (procData||[]).forEach(p=>{ const pi={...p,_srcList:CONFIG.lists.procurement}; const idx=_settingsCache.findIndex(x=>x.Title===p.Title); if(idx>=0){if(_listForSettingKey(p.Title)===CONFIG.lists.procurement)_settingsCache[idx]=pi;}else _settingsCache.push(pi); });
@@ -104,8 +106,11 @@ async function syncAllLatest(expectedEmail) {
     quotesData.forEach(qq => { const v = getStoredDealStatus(qq.id); if (v) qq.DealStatus = v; });
     // overlay Tag / ชื่อ Project จาก Settings list (เก็บแยก ไม่อยู่บน quotation item)
     quotesData.forEach(qq => { const t = (typeof getQuoteTag === 'function') ? getQuoteTag(qq.id) : ''; if (t) qq.Tag = t; });
-    catalogExtraLoaded=false;
-    try { await loadCatalogExtra(); if(typeof LocalFirst!=='undefined')await LocalFirst.remember('CatalogExtra',[catalogExtra]); } catch(e) {}   // ข้อมูลเสริมสินค้า (ต้นทุน/Vendor)
+    if(typeof CatalogLocal==='undefined'||!CatalogLocal||CatalogLocal.current(catalogTicket)){
+      catalogExtraLoaded=false;
+      try { await loadCatalogExtra(); if(typeof LocalFirst!=='undefined')await LocalFirst.remember('CatalogExtra',[catalogExtra]); } catch(e) {}
+    }   // ข้อมูลเสริมสินค้า (ต้นทุน/Vendor)
+    if(typeof CatalogLocal!=='undefined'&&CatalogLocal)await CatalogLocal.accept({rows:catalogData,extra:catalogExtra},catalogTicket);
     const basketKeys=[_bkKey('QuoteBaskets'),_bkKey('QuoteBasketMap')];
     loadBaskets(); // Reload after settings arrive, even if first render created empty arrays.
     renderDash();
@@ -127,6 +132,7 @@ async function syncAllLatest(expectedEmail) {
     if (typeof checkContractsDue === 'function') checkContractsDue().catch(e => console.warn('contract check:', e.message));
     return true;
   } catch(e) {
+    if(syncEmail()===expectedEmail&&typeof CatalogLocal!=='undefined'&&CatalogLocal)CatalogLocal.failed(e);
     if(syncEmail()===expectedEmail)toast('Sync ไม่สำเร็จ: ' + e.message, 'error');
     return false;
   }

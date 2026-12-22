@@ -118,6 +118,7 @@ async function afterLogin() {
     document.querySelectorAll('.nav-admin-only').forEach(el=>el.style.display='none');
     if(typeof resetStartupData==='function')resetStartupData();
     if(typeof LocalFirst!=='undefined')await LocalFirst.initialize();
+    if(typeof CatalogLocal!=='undefined'&&CatalogLocal)await CatalogLocal.initialize();
     initNewQuote();
     // One fresh batch supplies roles, theme, profile, customer records and company assets.
     if(await syncAll()===false)return;
@@ -152,6 +153,7 @@ async function logout() {
   if(typeof LocalFirst!=='undefined'){try{await LocalFirst.pause();}catch(e){toast('ยังบันทึก Draft ในเครื่องไม่สำเร็จ: '+e.message,'error');return;}}
   if(typeof GoogleBusy!=='undefined')GoogleBusy.clear();
   AuthSession.clear();
+  if(typeof CatalogLocal!=='undefined'&&CatalogLocal)CatalogLocal.reset();
   currentUser = null;
   try { AppStorage.removeItem('guser'); } catch(e) {}
   try { if (typeof google !== 'undefined' && google.accounts) google.accounts.id.disableAutoSelect(); } catch(e) {}

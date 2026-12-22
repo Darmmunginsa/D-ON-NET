@@ -11,9 +11,21 @@ let _npPDoc = null;
 let editingVendorId = null;
 let _vdContracts = [];
 
+// Catalog is a read cache only; mutations still require the server.
+const CatalogLocal=typeof CatalogCache==='undefined'?null:CatalogCache.create({
+ actor:()=>currentUser?.email,namespace:'catalog-v1|purchasepro|'+CONFIG.appsScriptUrl,
+ storage:namespace=>LocalFirstIDB.open(namespace),
+ active:()=>document.visibilityState!=='hidden'&&(document.getElementById('page-catalog')?.classList.contains('active')||document.getElementById('npcat-modal')?.classList.contains('open')),
+ fetch:async()=>{const [rows,settings,procurement]=await Promise.all([getListItems(CONFIG.lists.catalog),getListItems(CONFIG.lists.settings),getListItems(CONFIG.lists.procurement)]);if(!Array.isArray(rows)||!Array.isArray(settings)||!Array.isArray(procurement))throw Error('ข้อมูล Catalog จากระบบกลางไม่ครบ');const source=[...settings,...procurement].filter(r=>r.Title==='CatalogExtra').at(-1);const extra=source?JSON.parse(source.Value||'{}'):{};return {rows,extra};},
+ apply:(rows,extra)=>{catalogData=rows;catalogExtra=extra;renderCatalog();if(typeof renderNpCatalog==='function'&&document.getElementById('npcat-modal')?.classList.contains('open'))renderNpCatalog();},
+ status:state=>CatalogCache.showStatus(document,state)
+});
+if(typeof window!=='undefined')window.addEventListener('online',()=>{if(CatalogLocal&&currentUser?.email)CatalogLocal.refresh();});
+
 // ── โหลดข้อมูล ──
-async function loadCatalogData(){
-  try{ catalogData = await getListItems(CONFIG.lists.catalog); }catch(e){ catalogData=[]; }
+async function loadCatalogData(options={}){
+  if(CatalogLocal){if(options.strict)await CatalogLocal.refresh({strict:true});else await CatalogLocal.open();return;}
+  try{ catalogData = await getListItems(CONFIG.lists.catalog); }catch(e){ if(options.strict)throw e;catalogData=[]; }
   const it=(_settingsCache||[]).find(i=>i.Title==='CatalogExtra');
   catalogExtra=(it&&it.Value)?(JSON.parse(it.Value)||{}):{};
 }
@@ -89,7 +101,8 @@ async function rejectCatalogPending(id){
   finally{catalogReviewBusy.delete(id);}
 }
 async function loadCatalogAndRender(){
-  try{await Promise.all([loadCatalogData(),loadCatalogPending()]);renderCatalog();renderCatalogPending();}
+  if(CatalogLocal)CatalogLocal.open();
+  try{await Promise.all([CatalogLocal?Promise.resolve():loadCatalogData(),loadCatalogPending()]);renderCatalog();renderCatalogPending();}
   catch(error){const card=document.getElementById('cat-pending-card');if(card){card.style.display='block';card.textContent='โหลดคิว Catalog ไม่สำเร็จ: '+error.message;}toast('โหลดคิว Catalog ไม่สำเร็จ: '+error.message,'error');}
 }
 

@@ -6,6 +6,18 @@ let catalogExtra = {};
 let catalogExtraLoaded = false;
 let _npPDoc = null;   // เอกสารซื้อที่กำลังแก้ใน modal
 
+// Catalog is a read cache only; mutations still require the server.
+const CatalogLocal=typeof CatalogCache==='undefined'?null:CatalogCache.create({
+ actor:()=>currentUser?.email,namespace:'catalog-v1|salepro|'+CONFIG.appsScriptUrl,
+ storage:namespace=>LocalFirstIDB.open(namespace),
+ seed:()=>typeof LocalFirst!=='undefined'&&LocalFirst.ready()?{rows:catalogData,extra:catalogExtra}:null,
+ active:()=>document.visibilityState!=='hidden'&&(document.getElementById('page-catalog')?.classList.contains('active')||document.getElementById('catalog-modal')?.hidden===false),
+ fetch:async()=>{const [rows,settings,procurement]=await Promise.all([getListItems(CONFIG.lists.catalog),getListItems(CONFIG.lists.settings),getListItems(CONFIG.lists.procurement)]);if(!Array.isArray(rows)||!Array.isArray(settings)||!Array.isArray(procurement))throw Error('ข้อมูล Catalog จากระบบกลางไม่ครบ');const source=[...settings,...procurement].filter(r=>r.Title==='CatalogExtra').at(-1);const extra=source?JSON.parse(source.Value||'{}'):{};return {rows,extra};},
+ apply:(rows,extra)=>{catalogData=rows;catalogExtra=extra;catalogExtraLoaded=true;renderCatalog();},
+ status:state=>CatalogCache.showStatus(document,state)
+});
+if(typeof window!=='undefined')window.addEventListener('online',()=>{if(CatalogLocal&&currentUser?.email)CatalogLocal.refresh();});
+
 async function loadCatalogExtra() {
   if (catalogExtraLoaded) return;
   try {
@@ -124,6 +136,7 @@ async function openCatalogPicker() {
   const drawer=document.getElementById('catalog-modal');drawer.hidden=false;
   document.getElementById('catalog-drawer-tab').setAttribute('aria-expanded','true');
   document.getElementById('cat-drawer-feedback').textContent='';
+  if(CatalogLocal)CatalogLocal.open();
   renderModalCatalog();document.getElementById('cat-modal-search').focus();
   await loadCatalogExtra();
   if(!drawer.hidden)renderModalCatalog();

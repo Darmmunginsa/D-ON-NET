@@ -30,7 +30,7 @@ function showPage(id, el) {
   if (id === 'saleresult') { if (typeof loadSaleResultPage === 'function') loadSaleResultPage(); }
   if (id === 'activity') { if (typeof loadActivityPage === 'function') loadActivityPage(); }
   if (id === 'vendor') { loadVendors(); }
-  if (id === 'catalog') { Promise.all([loadCatalogExtra(), (typeof loadVendors==='function'?loadVendors():null)]).then(renderCatalog); }
+  if (id === 'catalog') { if(typeof CatalogLocal!=='undefined'&&CatalogLocal)CatalogLocal.open();else Promise.all([loadCatalogExtra(), (typeof loadVendors==='function'?loadVendors():null)]).then(renderCatalog); }
   if (id === 'company') {
     loadCompanySettings().then(() => {
       renderCompanySettingsForm();

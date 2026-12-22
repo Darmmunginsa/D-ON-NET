@@ -236,6 +236,7 @@
           <input id="cat-modal-search" type="search" placeholder="เช่น แบตเตอรี่ หรือรุ่นสินค้า" oninput="renderModalCatalog()">
           <label for="cat-drawer-category">หมวดหมู่</label><select id="cat-drawer-category" onchange="renderModalCatalog()"><option value="">ทุกหมวดหมู่</option><option>Hardware</option><option>Software</option><option>Service</option><option>Consumable</option></select>
           <div class="catalog-drawer-summary"><span id="cat-drawer-count"></span><span id="cat-drawer-feedback" role="status" aria-live="polite"></span></div>
+          <p data-catalog-local-status role="status" aria-live="polite" style="font-size:12px;margin:8px 0"></p>
           <div id="cat-modal-grid" class="catalog-drawer-results"></div>
         </aside>
         <div class="card" id="nq-zone-info">
@@ -560,6 +561,7 @@
         <div id="projects-list"></div>
       </div>
       <div class="page" id="page-catalog">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><span id="catalog-local-status" role="status" aria-live="polite">Catalog ยังไม่โหลด</span><button type="button" class="btn btn-sm" onclick="CatalogLocal.refresh()">↻ Sync Catalog</button></div>
         <div class="filter-row">
           <input id="cat-search" placeholder="ค้นหาสินค้า..." oninput="searchCatalog()" style="flex:1;max-width:280px">
           <select id="cat-filter" onchange="renderCatalog()"><option value="">ทุกหมวดหมู่</option><option>Hardware</option><option>Software</option><option>Service</option><option>Consumable</option></select>
@@ -1677,16 +1679,17 @@
 <script src="../shared/gateway-client.js?v=idle4h20261112"></script>
 <script src="../shared/service-plan.js?v=service1"></script>
 <script src="js/config.js?v=admin1"></script>
-<script src="js/auth.js?v=stockui20261208"></script>
+<script src="js/auth.js?v=catalogcache20261220"></script>
 <script src="js/api.js?v=docregistrymonthly20261220"></script>
-<script src="js/sync.js?v=billingeditor20261108"></script>
-<script src="js/pages/ui.js?v=docregistrymonthly20261220"></script>
+<script src="js/sync.js?v=catalogcache20261220"></script>
+<script src="js/pages/ui.js?v=catalogcache20261220"></script>
 <script src="js/pages/dashboard.js?v=retailvisible20261127"></script>
 <script src="../shared/travel-cost.js?v=ceilgross20261216"></script><script src="js/pages/quote-tools.js?v=templatespaces20261103"></script><script src="js/pages/travel.js?v=customsite20261112"></script><script src="js/quote-settings-save.js?v=20261217"></script><script src="js/pages/quotes.js?v=itemhandle20261220"></script>
 <script src="js/pages/approve.js?v=approvalrights20261213"></script>
 <script src="js/pages/payment.js?v=taxdocuments20261115"></script>
+<script src="../shared/local-first-idb.js?v=20261217"></script><script src="../shared/catalog-cache.js?v=20261220"></script>
 <script src="../shared/catalog-review-queue.js?v=queue20261220"></script>
-<script src="js/pages/catalog.js?v=queue20261220"></script><script src="js/pages/service-catalog.js?v=travel20261103"></script>
+<script src="js/pages/catalog.js?v=catalogcache20261220"></script><script src="js/pages/service-catalog.js?v=travel20261103"></script>
 <script src="js/pages/settings.js?v=individual20261126"></script>
 <script src="js/pages/customers.js?v=individual20261126"></script>
 <script src="js/pages/signature.js?v=individual20261126"></script>
@@ -1710,7 +1713,7 @@
 <script src="js/pages/merge.js?v=individual20261126"></script>
 <script src="js/pages/activity.js?v=monitor20261107"></script>
 <script src="js/pages/contracts.js?v=contractsave20261108"></script>
-<script src="js/app.js?v=startup20261108"></script>
+<script src="js/app.js?v=catalogcache20261220"></script>
 <script src="js/tour.js?v=admin1"></script>
 <datalist id="doc-type-list">
   <option value="สัญญา">
@@ -1723,6 +1726,6 @@
 <script src="js/pages/service-agreements.js?v=conditional20261108"></script><script src="js/pages/prospects-core.js?v=20261101"></script><script src="js/pages/prospects.js?v=teamprospects20261102"></script><script src="../shared/workspace-appearance.js?v=20261103"></script><script src="../shared/queue-core.js?v=workflowstatus20261108"></script><script src="../shared/tech-route.js?v=20261105"></script><script src="../shared/work-calendar.js?v=pendingpo20261108"></script><script src="js/pages/datetime-picker.js?v=dtpall20261107"></script><script src="js/pages/personal-event.js?v=shared20261108"></script><script src="js/pages/queue-planner.js?v=site20261112"></script><script src="js/pages/queue-dispatch.js?v=20261105"></script><script src="js/pages/google-busy.js?v=googlebusy20261108"></script><script src="js/pages/calendar.js?v=googlebusy20261108"></script>
 <script src="../shared/customer-history-core.js?v=ceilgross20261216"></script><script src="js/pages/customer-history.js?v=individual20261126"></script>
 <script src="js/draft-preview-core.js?v=draftperf20261217"></script><script src="js/pages/draft-drawer.js?v=draftperf20261217"></script>
-<script src="../shared/local-first-core.js?v=draftperf20261217"></script><script src="../shared/local-first-idb.js?v=20261108"></script><script src="js/draft-copy-core.js?v=20261216"></script><script src="js/local-first.js?v=draftperf20261217"></script>
+<script src="../shared/local-first-core.js?v=draftperf20261217"></script><script src="js/draft-copy-core.js?v=20261216"></script><script src="js/local-first.js?v=draftperf20261217"></script>
 <script src="../shared/stock.js?v=stockui20261208"></script><script src="js/pages/quote-live-preview.js?v=previewdomfix20261216"></script><script src="js/pages/approval-pdf-review.js?v=20261213"></script><script src="js/quote-net-core.js?v=threeways20261217"></script><script src="js/pages/quote-net-summary.js?v=inputdetailfix20261217"></script></body>
 </html>

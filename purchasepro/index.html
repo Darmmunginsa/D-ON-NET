@@ -98,6 +98,7 @@
 
       <!-- CATALOG -->
       <div class="page" id="page-catalog">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><span id="catalog-local-status" role="status" aria-live="polite">Catalog ยังไม่โหลด</span><button type="button" class="btn btn-sm" onclick="CatalogLocal.refresh()">↻ Sync Catalog</button></div>
         <div id="cat-pending-card" style="display:none"></div>
         <div style="display:flex;gap:10px;margin-bottom:16px">
           <input id="cat-search" placeholder="ค้นหาสินค้า / Part No...." oninput="renderCatalog()" style="max-width:300px">
@@ -322,6 +323,7 @@
     <div class="modal-header"><h3 id="npcat-title">เลือกสินค้าจาก Catalog</h3><button class="btn btn-sm" onclick="closeModal('npcat-modal')">✕</button></div>
     <div class="modal-body">
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">เลือกสินค้าได้หลายรายการ ระบบใช้ราคาทุนจาก Catalog · ปรับจำนวนและทุนต่อได้ในรายการซื้อ</div>
+      <p data-catalog-local-status role="status" aria-live="polite" style="font-size:12px;margin:8px 0"></p>
       <input id="npcat-search" placeholder="ค้นหาชื่อ / Part No. / หมวด..." oninput="renderNpCatalog()" style="margin-bottom:10px">
       <div class="card"><table>
         <thead><tr><th style="width:34px"></th><th>รายการ</th><th>หมวด</th><th style="width:110px;text-align:right">ทุน/หน่วย</th></tr></thead>
@@ -408,11 +410,12 @@
 <script src="../shared/bank-details.js?v=bank1"></script>
 <script src="js/config.js?v=admin1"></script>
 <script src="js/api.js?v=monitor20261107"></script>
-<script src="js/auth.js?v=stockui20261208"></script>
+<script src="js/auth.js?v=catalogcache20261220"></script>
 <script src="../shared/sale-payment-core.js?v=taxdocuments20261115"></script>
-<script src="js/app.js?v=queue20261220"></script>
+<script src="js/app.js?v=catalogcache20261220"></script>
+<script src="../shared/local-first-idb.js?v=20261217"></script><script src="../shared/catalog-cache.js?v=20261220"></script>
 <script src="../shared/catalog-review-queue.js?v=queue20261220"></script>
-<script src="js/manage.js?v=queue20261220"></script>
+<script src="js/manage.js?v=catalogcache20261220"></script>
 <script src="js/tour.js?v=admin1"></script>
 <script src="js/catalog-draft-import.js?v=20261101"></script><script src="../shared/workspace-appearance.js?v=20261103"></script><script src="../shared/stock.js?v=stockui20261208"></script></body>
 </html>

@@ -55,6 +55,7 @@ async function afterLogin(){
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app-screen').style.display='flex';
   buildFilterOptions();
+  if(typeof CatalogLocal!=='undefined'&&CatalogLocal){await CatalogLocal.initialize();CatalogLocal.refresh();}
   await syncAll();
   if (typeof maybeStartTour === 'function') { try { maybeStartTour(); } catch(e) {} }
 }
@@ -434,6 +435,7 @@ function npDel(i){ _npRows.splice(i,1); if(!_npRows.length)_npRows.push({name:''
 let _npCatSel={};
 async function openNpCatalog(){
   _npCatSel={};
+  if(typeof CatalogLocal!=='undefined'&&CatalogLocal)CatalogLocal.open();
   if(typeof loadCatalogData==='function' && (!catalogData || !catalogData.length)){ try{ await loadCatalogData(); }catch(e){} }
   const s=document.getElementById('npcat-search'); if(s) s.value='';
   renderNpCatalog();

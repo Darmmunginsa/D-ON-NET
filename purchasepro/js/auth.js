@@ -50,6 +50,7 @@ async function tryRestoreSession() {
 async function logout() {
   if(typeof StockPortal!=='undefined')StockPortal.reset();
   AuthSession.clear();
+  if(typeof CatalogLocal!=='undefined'&&CatalogLocal)CatalogLocal.reset();
   currentUser = null;
   try { AppStorage.removeItem('ppuser'); } catch(e) {}
   try { if (typeof google !== 'undefined' && google.accounts) google.accounts.id.disableAutoSelect(); } catch(e) {}
