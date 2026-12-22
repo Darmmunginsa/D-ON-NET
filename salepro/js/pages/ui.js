@@ -6,6 +6,8 @@ const pageTitles = {dashboard:'Dashboard',quotes:'ใบเสนอราคา
 function showPage(id, el) {
   pageTitles.billing='งานวางบิล';
   pageTitles['customer-documents']='จัดการหมายเลข Invoice';
+  pageTitles.receipts='ใบเสร็จรับเงิน';
+  if(id==='receipts')ReceiptManager.renderPage();
   if(id==='customer-documents')CustomerDocumentRegistry.renderPage();
   if(id==='billing'&&typeof Billing!=='undefined')Billing.render();
   if(id==='calendar'&&typeof SaleCalendar!=='undefined')SaleCalendar.load();

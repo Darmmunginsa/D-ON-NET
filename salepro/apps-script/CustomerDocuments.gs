@@ -24,6 +24,7 @@ function cdContext(req){
   if(!q&&admin&&req.op==='voidLegacy')q={id:String(req.quoteId),Title:'(ไม่พบใบเสนอราคาเดิม)',ClientName:''};
   if(!q||!admin&&String(q.SaleEmail||'').trim().toLowerCase()!==email)throw Error('เฉพาะเจ้าของงานหรือ Admin ที่จัดการเอกสารได้');
   var kind=String(req.kind||'delivery');if(['delivery','tax','receipt','tempdelivery'].indexOf(kind)<0)throw Error('ชนิดเอกสารไม่ถูกต้อง');
+  records=records.filter(function(r){return r.recordType!=='receipt';});
   var own=records.filter(function(r){return r.quoteId===String(q.id);}),active=own.find(function(r){return r.status==='issued';});
   return {email:email,admin:admin,settings:settings,records:records,q:q,kind:kind,own:own,active:active};
 }
@@ -56,8 +57,11 @@ function cdUnique(number,ctx){
   ctx.records.forEach(function(r){Object.keys(r.documents||{}).forEach(function(kind){if(r.documents[kind].number.toLowerCase()===number.toLowerCase()&&(!ctx.active||r.id!==ctx.active.id))throw Error('เลขที่นี้ถูกใช้แล้วหรือยกเลิกไปแล้ว ห้ามนำกลับมาใช้ซ้ำ');});});
   var invoice=listRows('SalesTaxInvoices').find(function(r){return String(r.Title||'').trim().toLowerCase()===number.toLowerCase()&&String(r.QuoteID)!==String(ctx.q.id);});if(invoice)throw Error('เลขที่นี้ใช้กับงานอื่นแล้ว');
 }
-function cdLegacyRows(ctx){return ctx.settings.filter(function(row){return /^CustDocNo_/.test(row.Title||'')&&Number(row.Value)>0;}).map(function(row){var quoteId=row.Title.slice(10),q=ctx.quotes.find(function(q){return String(q.id)===quoteId;});if(!ctx.admin&&(!q||String(q.SaleEmail||'').trim().toLowerCase()!==ctx.email))return null;if(ctx.records.some(function(r){return r.quoteId===quoteId&&r.sequence===Number(row.Value);}))return null;return {id:'legacy:'+quoteId,quoteId:quoteId,quoteTitle:q?q.Title:'(ไม่พบใบเสนอราคาเดิม)',customer:q?q.ClientName:'',sequence:Number(row.Value),status:'legacy',documents:{},history:[{action:'legacyReserved',by:'ระบบเดิม',at:'ไม่ทราบวันที่',reason:'จองลำดับเมื่อเปิดพรีวิว ยังไม่รับรองว่าเคยออกเอกสารจริง'}]};}).filter(Boolean);}
+function cdLegacyRows(ctx){return ctx.settings.filter(function(row){return /^CustDocNo_/.test(row.Title||'')&&Number(row.Value)>0;}).map(function(row){var quoteId=row.Title.slice(10),q=ctx.quotes.find(function(q){return String(q.id)===quoteId;});if(!ctx.admin&&(!q||String(q.SaleEmail||'').trim().toLowerCase()!==ctx.email))return null;if(ctx.records.some(function(r){return r.recordType!=='receipt'&&r.quoteId===quoteId&&r.sequence===Number(row.Value);}))return null;return {id:'legacy:'+quoteId,quoteId:quoteId,quoteTitle:q?q.Title:'(ไม่พบใบเสนอราคาเดิม)',customer:q?q.ClientName:'',sequence:Number(row.Value),status:'legacy',documents:{},history:[{action:'legacyReserved',by:'ระบบเดิม',at:'ไม่ทราบวันที่',reason:'จองลำดับเมื่อเปิดพรีวิว ยังไม่รับรองว่าเคยออกเอกสารจริง'}]};}).filter(Boolean);}
 function customerDocumentHandle(req){
+  if(/^receipt/.test(req.op||''))return customerReceiptHandle(req);
+  if(req.kind==='receipt')throw Error('ใบเสร็จแยกตามรายการรับชำระ กรุณาเปิดทะเบียนใบเสร็จ');
+  if(req.kind==='tempdelivery')throw Error('ใบส่งของชั่วคราวไม่ต้องจองเลข Invoice กรุณาโหลดหน้าใหม่');
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     var ctx=cdContext(req);if(req.op==='list')return {ok:true,items:ctx.records.concat(cdLegacyRows(ctx)),admin:ctx.admin,legacyCounter:Number((ctx.settings.find(function(r){return r.Title==='CustDocCounter';})||{}).Value||0)};

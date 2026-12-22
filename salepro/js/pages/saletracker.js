@@ -920,6 +920,7 @@ async function renderSTPayHistory(q) {
         <span style="color:var(--muted)">${fmtDate(p.PaymentDate)}</span>
         <span class="badge badge-draft" style="font-size:10px${_isCredit?';background:rgba(251,191,36,0.15);color:var(--amber)':''}">${p.PaymentMethod||''}</span>
         ${(+p.WHTAmount>0)?`<span style="color:var(--green);font-size:11px">รับเงินจริง ${fmt(SalePaymentCore.cash(p))}</span><span style="color:var(--amber);font-size:11px" title="ลูกค้าหัก ณ ที่จ่าย ${p.WHTPercent||''}%">หัก ${fmt(p.WHTAmount)}</span>`:''}
+        ${!_isCredit&&Number(p.AmountPaid)>0?`<button type="button" class="btn btn-sm" onclick="ReceiptManager.openPayment(stQuoteId,'${escHtml(p.id)}')">ใบเสร็จ</button>`:''}
         ${invoice?`<span style="color:var(--muted);font-size:11px">ใบกำกับ ${escHtml(invoice.Title)}</span>`:''}
         ${p.Reference?`<span style="color:var(--muted);font-size:11px">${escHtml(p.Reference)}</span>`:''}
         ${(p.SlipURL || p.WHTCertificateURL) ? `<span style="margin-left:auto;display:inline-flex;flex-wrap:wrap;gap:6px">${p.SlipURL && /^https?:\/\//i.test(p.SlipURL) ? docThumb(p.SlipURL,'สลิปโอนเงิน',{small:true}) : ''}${p.WHTCertificateURL && /^https?:\/\//i.test(p.WHTCertificateURL) ? docThumb(p.WHTCertificateURL,'หนังสือรับรองหัก ณ ที่จ่าย',{small:true}) : ''}</span>` : ''}
@@ -1698,9 +1699,9 @@ function renderCDEditor() {
   h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">สำเนา</div>';
   h+='<select onchange="switchCDCopy(this.value)" style="width:100%;font-size:12px;margin-bottom:12px">'+copies.map(c=>'<option value="'+c[0]+'" '+((_cdPreview&&_cdPreview.copy)===c[0]?'selected':'')+'>'+c[1]+'</option>').join('')+'</select>';
   // สินค้าเป็น Hardware → เลขเอกสารใช้ TAX แทน IV/RV
-  if(!_cdExternal)h+='<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin-bottom:8px;cursor:pointer;padding:6px 8px;border:1px dashed #cbd5e1;border-radius:6px"><input type="checkbox" '+(dm.hardware?'checked':'')+' onchange="setCDHardware(this.checked)"> 📦 สินค้าเป็น Hardware — เลขเอกสารใช้ <b>TAX</b> แทน IV/RV</label>';
+  if(!_cdExternal&&kind!=='tempdelivery')h+='<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin-bottom:8px;cursor:pointer;padding:6px 8px;border:1px dashed #cbd5e1;border-radius:6px"><input type="checkbox" '+(dm.hardware?'checked':'')+' onchange="setCDHardware(this.checked)"> 📦 สินค้าเป็น Hardware — เลขเอกสารใช้ <b>TAX</b> แทน IV/RV</label>';
   // ตัวเลือกคำนำหน้าเลขที่ที่เพิ่มเอง (แบบเดียวกับ Hardware — เปลี่ยนแค่เลขที่ ไม่เปลี่ยนชนิด/หัวเอกสาร)
-  try { (!_cdExternal&&typeof companySettings!=='undefined'&&companySettings.DocTypes||[]).forEach(function(t){ if(t&&t.key&&(t.name||'').trim()){ const on=(dm.pfxKey===t.key); h+='<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin-bottom:8px;cursor:pointer;padding:6px 8px;border:1px dashed #cbd5e1;border-radius:6px"><input type="checkbox" '+(on?'checked':'')+' onchange="setCDDocPrefix(\''+t.key+'\',this.checked)"> 🏷 '+esc(t.name)+' — เลขเอกสารใช้ <b>'+esc(t.prefix||'')+'</b> แทน IV/RV</label>'; } }); } catch(e){}
+  try { (!_cdExternal&&kind!=='tempdelivery'&&typeof companySettings!=='undefined'&&companySettings.DocTypes||[]).forEach(function(t){ if(t&&t.key&&(t.name||'').trim()){ const on=(dm.pfxKey===t.key); h+='<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin-bottom:8px;cursor:pointer;padding:6px 8px;border:1px dashed #cbd5e1;border-radius:6px"><input type="checkbox" '+(on?'checked':'')+' onchange="setCDDocPrefix(\''+t.key+'\',this.checked)"> 🏷 '+esc(t.name)+' — เลขเอกสารใช้ <b>'+esc(t.prefix||'')+'</b> แทน IV/RV</label>'; } }); } catch(e){}
   // ข้อความเหนือ E.&O.E.
   const rn=(_cdState().docReferNote||{})[kind]||'';
   h+='<div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:4px">'+(_cdExternal?.noteLabel||'ข้อความเหนือ "ผิด ตก ยกเว้น" (ต่อชนิดเอกสาร)')+'</div>';
@@ -1825,7 +1826,7 @@ function toggleCDManual(on){ const dm=_docManual(); dm.on=!!on; if(on && !(dm.ro
 function setCDHardware(on){ const dm=_docManual(); dm.hardware=!!on; if(on)dm.pfxKey=''; _cdRefresh(); _saveCDState(); }
 // ตัวเลือกคำนำหน้าเลขที่ที่เพิ่มเอง — เลือกได้ทีละอัน (exclusive กับ Hardware)
 function setCDDocPrefix(key,on){ const dm=_docManual(); dm.pfxKey=on?key:''; if(on)dm.hardware=false; _cdRefresh(); _saveCDState(); }
-function switchCDKind(k){ if(_cdPreview)_cdPreview.kind=k; _cdRefresh(); }
+function switchCDKind(k){if(k==='receipt'&&!_cdExternal){_cdRefresh();if(typeof ReceiptManager==='undefined')return toast('กรุณาโหลดหน้าใหม่เพื่อใช้งานใบเสร็จ','error');ReceiptManager.open(_cdQCache).catch(e=>toast(e.message,'error'));return;}if(_cdPreview)_cdPreview.kind=k;_cdRefresh();}
 function switchCDCopy(c){ if(_cdPreview)_cdPreview.copy=c; _cdRefresh(); }
 
 // ── พรีวิวแยกซ้าย-ขวา (editor | เอกสารจริง) ──
@@ -2010,6 +2011,7 @@ async function printCustomerDoc(kind, copy) {
   if (!copy) copy = document.getElementById('cpo-copy') ? document.getElementById('cpo-copy').value : 'customer';
   const q = quotesData.find(function(x){ return x.id === stQuoteId; });
   if (!q) { toast('ไม่พบข้อมูลใบเสนอราคา', 'error'); return; }
+  if(kind==='receipt'){if(typeof ReceiptManager==='undefined')return toast('กรุณาโหลดหน้าใหม่เพื่อใช้งานใบเสร็จ','error');await ReceiptManager.open(q);return;}
   toast('กำลังสร้างเอกสาร...', 'info');
   if(typeof CustomerDocumentRegistry==='undefined')return toast('ระบบทะเบียนเลขเอกสารยังโหลดไม่ครบ กรุณาโหลดหน้าใหม่','error');
   try{await CustomerDocumentRegistry.hydrate(q,kind);}catch(e){toast(e.message,'error');return;}
@@ -2082,7 +2084,7 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
   const F_HEAD = "'Leelawadee UI','Tahoma','Angsana New',sans-serif";    // ยกเว้น: ชื่อบริษัทหัวเอกสาร (ตัวหนาตามรูป)
   const F_ADDR = "'Angsana New','Sarabun',serif";                        // ที่อยู่บริษัทหัวเอกสาร: Angsana New
   const copy = CUST_DOC_COPIES[copyKey] || CUST_DOC_COPIES.customer;
-  const registeredDate=kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined'?CustomerDocumentRegistry.date(q,kind):'';
+  const registeredDate=kind==='tempdelivery'?(manual?.tempDate||''):kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined'?CustomerDocumentRegistry.date(q,kind):'';
   const today = fmtDate(kind==='billing' ? q._billing.date : registeredDate||new Date());
   // เลขเอกสาร: คำนำหน้าปรับได้จากตั้งค่าบริษัท (ค่าเริ่มต้น IV/RV/TAX)
   const _reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -2095,7 +2097,8 @@ function buildCustomerDocHTML(kind, copyKey, q, items, po, co, manual, referNote
   if (manual && manual.hardware) _ovPfx=PFX_TAX;
   else if (manual && manual.pfxKey){ const r=(co.DocTypes||[]).find(t=>t&&t.key===manual.pfxKey); if(r&&(r.prefix||'').trim()) _ovPfx=r.prefix.trim(); }
   if (_ovPfx) docNo = docNo.replace(new RegExp(_reEsc(PFX_IV)+'|'+_reEsc(PFX_RV),'i'), _ovPfx);
-  if(kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined')docNo=CustomerDocumentRegistry.number(q,kind);
+  if(kind==='tempdelivery')docNo=String(manual?.tempNumber||q.Title||'ใบส่งของชั่วคราว');
+  else if(kind!=='billing'&&typeof CustomerDocumentRegistry!=='undefined')docNo=CustomerDocumentRegistry.number(q,kind);
   const poRef = po.poNumber || q.PONumber || '-';
   const isReceipt = kind === 'receipt';
   const isTax = kind === 'tax';
