@@ -94,6 +94,7 @@ async function syncAll(){
     await BasketPersistence.retry([_poBkKey('PurchaseBaskets'),_poBkKey('PurchaseBasketMap')],putSetting);
     loadPoBaskets(); // Replace any empty basket cache initialized before remote data arrived.
     renderDash(); renderPurchases(); renderVendors();
+    if(typeof loadCatalogPending==='function'){await loadCatalogPending();renderCatalogPending();}
     toast('Sync สำเร็จ','success');
     checkReminderEmails().catch(e=>console.warn('reminder mail',e.message));
   }catch(e){ toast('Sync ไม่สำเร็จ: '+e.message,'error'); }

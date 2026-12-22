@@ -21,12 +21,12 @@ async function saveCatalogExtra() {
 function catExtra(id) { return CatalogPolicy.extra(catalogData.find(p=>String(p.id)===String(id)),catalogExtra[id]); }
 
 // ── ส่งสินค้าเข้าพิจารณานำเข้า Catalog (รอจัดซื้ออนุมัติที่ PurchasePro) ──
-// เก็บใน Settings: CatalogPending = [ {name,pn,unit,price,cost,vendorId,desc,by...} ]
+// New requests are independent Settings rows; legacy arrays remain readable.
 function _getCatalogPending() {
-  try { const it = (_settingsCache || []).find(i => i.Title === 'CatalogPending'); return (it && it.Value) ? (JSON.parse(it.Value) || []) : []; }
-  catch(e) { return []; }
+  return CatalogReviewQueue.cached(_settingsCache,CONFIG.lists.settings,CONFIG.lists.procurement);
 }
-async function _saveCatalogPending(arr) { await saveSettingItem('CatalogPending', JSON.stringify(arr || [])); }
+function catalogReviewOptions(){return {settings:CONFIG.lists.settings,procurement:CONFIG.lists.procurement,read:getListItems,create:createListItem,update:updateListItem};}
+const catalogReviewSending=new Set();
 // รายการนี้มีใน Catalog แล้ว / รอพิจารณาอยู่แล้ว หรือไม่
 function _itemCatalogState(it) {
   const nm = (it && it.name || '').trim().toLowerCase();
@@ -40,24 +40,33 @@ async function sendItemToCatalogReview(itemId) {
   if (!it || it.type !== 'item' || !(it.name || '').trim()) { toast('ใส่ชื่อรายการก่อน', 'error'); return; }
   const nm = (it.name || '').trim().toLowerCase();
   if ((catalogData || []).some(c => (c.Title || '').trim().toLowerCase() === nm)) { toast('มีสินค้านี้ใน Catalog อยู่แล้ว', 'info'); return; }
-  const pend = _getCatalogPending();
-  if (pend.some(p => (p.name || '').trim().toLowerCase() === nm)) { toast('รายการนี้รอพิจารณาอยู่แล้ว', 'info'); return; }
+
   // Catalog stores the reusable base price, never a trip-specific travel allocation.
   const catalogPrice = it.travel ? it.travel.basePrice : it.price;
   if(it.travel && (catalogPrice==null || String(catalogPrice).trim()==='' || !isNumeric(catalogPrice) || +catalogPrice<0)){
     toast('ไม่พบราคาฐานก่อนรวมค่าเดินทาง กรุณานำค่าเดินทางออกและตรวจราคาก่อนส่งเข้า Catalog','error');return;
   }
   const priceNum = (isNumeric(catalogPrice) ? +catalogPrice : 0);
-  pend.push({
-    id: 'CP' + Date.now() + Math.floor(Math.random() * 1000),
+  const request = {
+    id: 'CP' + (typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2,12)),
     name: it.name || '', pn: it.pn || '', unit: it.unit || '', price: priceNum, cost: +it.cost || 0,
     vendorId: it.vendorId || '', desc: it.desc || '', category: '',
     byName: (currentUser && currentUser.displayName) || '', byEmail: (currentUser && currentUser.email) || '',
     quoteId: String(editingQuoteId || ''), quoteTitle: (document.getElementById('q-no')?.value || ''),
     client: (document.getElementById('q-client')?.value || ''), ts: new Date().toISOString()
-  });
-  try { await _saveCatalogPending(pend); toast('ส่งเข้าพิจารณานำเข้า Catalog แล้ว — รอจัดซื้ออนุมัติที่ PurchasePro', 'success'); if (typeof renderItems === 'function') renderItems(); }
+  };
+  if(catalogReviewSending.has(String(itemId)))return;
+  catalogReviewSending.add(String(itemId));
+  const actor=currentUser?.email;
+  try {
+    const options=catalogReviewOptions(),snapshot=await CatalogReviewQueue.read(options);
+    if(currentUser?.email!==actor)throw Error('บัญชีเปลี่ยน กรุณาเปิดรายการใหม่');
+    _settingsCache=CatalogReviewQueue.replace(_settingsCache,snapshot,options.settings,options.procurement);
+    if(snapshot.items.some(p=>(p.name||'').trim().toLowerCase()===nm)){toast('รายการนี้รอพิจารณาอยู่แล้ว','info');return;}
+    const saved=await CatalogReviewQueue.write(options,{...request,status:'pending'});
+    _settingsCache=CatalogReviewQueue.remember(_settingsCache,saved); toast('ส่งเข้าพิจารณานำเข้า Catalog แล้ว — รอจัดซื้ออนุมัติที่ PurchasePro', 'success'); if (typeof renderItems === 'function') renderItems(); }
   catch(e) { toast('ส่งไม่สำเร็จ: ' + e.message, 'error'); }
+  finally { catalogReviewSending.delete(String(itemId)); }
 }
 
 function renderCatalog() {
