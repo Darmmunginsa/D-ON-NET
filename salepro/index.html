@@ -1291,9 +1291,9 @@
           </div>
         </div>
         <div id="cpo-print-section" style="display:none;margin-bottom:12px;padding:10px 14px;background:rgba(79,142,247,0.06);border:1px solid rgba(79,142,247,0.2);border-radius:8px">
-          <div style="font-size:11px;font-weight:600;color:var(--accent2);margin-bottom:8px">📄 ออกเอกสาร (เลือกทีละใบ)</div>
+          <div style="font-size:11px;font-weight:600;color:var(--accent2);margin-bottom:8px">เอกสารสำหรับลูกค้า</div>
           <div style="margin-bottom:10px;padding:8px 10px;border:1px dashed var(--border2);border-radius:6px;background:var(--surface);font-size:11px;color:var(--muted)">
-            ✎ ปรับรายการเอง (Manual) · จัดหน้า · แบ่งหน้า · ซ่อน/แสดงคอลัมน์ — ทำได้ในหน้า <b>พรีวิว</b> เมื่อกดออกเอกสารด้านล่าง
+            เลือกประเภทเอกสารเพื่อเปิดตรวจสอบก่อนพิมพ์ · ใบแจ้งหนี้และใบกำกับภาษีต้องยืนยันเลข IV ก่อนพิมพ์<br>ปรับรายการ จัดหน้า และซ่อนคอลัมน์ได้ในหน้าพรีวิว
           </div>
           <div style="display:none">
             <label><input type="checkbox" id="cpo-manual-toggle" onchange="toggleDocManual(this.checked)"></label>
@@ -1307,9 +1307,19 @@
               <button class="btn btn-sm" onclick="addDocManualRow()" style="font-size:11px;margin-top:6px;border:1px dashed var(--border2);background:none;color:var(--muted)">+ เพิ่มแถว</button>
             </div>
           </div>
-          <div style="margin-bottom:8px">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px">🧾 ใบกำกับภาษี (TAX INVOICE)</div>
-            <details id="cpo-retail-section" style="margin-bottom:12px"><summary>ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ</summary>
+<style>
+#cpo-print-section .cpo-doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+#cpo-print-section .cpo-doc-card{padding:16px;background:var(--surface);border:1px solid var(--border2);border-radius:10px;min-width:0}
+#cpo-print-section h4{font-size:14px;margin:0 0 6px;color:var(--text)}
+#cpo-print-section .cpo-doc-card p{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 14px}
+#cpo-print-section .cpo-doc-actions{display:flex;gap:8px;flex-wrap:wrap}
+#cpo-print-section .btn{white-space:normal;min-height:38px}
+#cpo-print-section .cpo-doc-note{margin-top:12px;font-size:12px;color:var(--muted)}
+#cpo-print-section .cpo-doc-note input{display:block;box-sizing:border-box;width:100%;min-height:38px;margin-top:8px;padding:8px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text)}
+#cpo-retail-section{padding:16px;margin-top:12px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);font-size:12px;line-height:1.7}
+#cpo-retail-section summary{font-size:14px;font-weight:600;cursor:pointer;margin-bottom:10px}
+#cpo-retail-section>label{display:block;margin:10px 0}
+</style><div class="cpo-doc-grid"><section class="cpo-doc-card"><h4>ใบส่งของ / ใบแจ้งหนี้</h4><p>สำหรับส่งมอบสินค้าและแจ้งยอดชำระ · ใช้เลข IV</p><div class="cpo-doc-actions"><button type="button" class="btn btn-primary" onclick="printCustomerDoc('delivery','customer')">ดูต้นฉบับลูกค้า</button><button type="button" class="btn" onclick="printCustomerDoc('delivery','company')">ดูสำเนาบริษัท</button></div></section><section class="cpo-doc-card"><h4>ใบกำกับภาษี</h4><p>เอกสารภาษีแบบเต็มรูป · ใช้เลข IV ร่วมกับใบแจ้งหนี้</p><div class="cpo-doc-actions"><button type="button" class="btn btn-primary" onclick="printCustomerDoc('tax','customer')">ดูต้นฉบับลูกค้า</button><button type="button" class="btn" onclick="printCustomerDoc('tax','company')">ดูสำเนาบริษัท</button></div><details class="cpo-doc-note"><summary>เพิ่มข้อความบนเอกสาร (ไม่บังคับ)</summary><label for="cpo-refnote-tax">ข้อความเพิ่มเติม</label><input id="cpo-refnote-tax" onchange="saveDocReferNote('tax',this.value)" placeholder="เช่น กรุณาหักภาษี ณ ที่จ่าย 3%"></details></section><section class="cpo-doc-card"><h4>ใบเสร็จรับเงิน</h4><p>เลือกยอดที่รับชำระจริงก่อนออกใบเสร็จ · แต่ละงวดมีเลข RV แยกกัน</p><div class="cpo-doc-actions"><button type="button" class="btn btn-primary" onclick="printCustomerDoc('receipt','customer')">เลือกรายการรับชำระ / ใบเสร็จ</button></div><p style="margin:10px 0 0">เลือกต้นฉบับหรือสำเนา และใส่หมายเหตุได้ในหน้าตรวจใบเสร็จ</p></section><section class="cpo-doc-card"><h4>ใบส่งของชั่วคราว</h4><p>สำหรับส่งมอบสินค้าโดยไม่แสดงราคา · กำหนดเลขและวันที่เองได้</p><div class="cpo-doc-actions"><button type="button" class="btn" onclick="printCustomerDoc('tempdelivery','customer')">ดูใบส่งของชั่วคราว</button></div></section></div><details id="cpo-retail-section"><summary>ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ</summary>
               <label><input type="checkbox" id="cpo-retail-eligible"> รายการนี้เข้าเกณฑ์กิจการที่ออกใบกำกับภาษีอย่างย่อได้</label>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn btn-sm" onclick="retailAdvanceAction('request')">ขออนุมัติพิมพ์เว้นวันที่</button><button class="btn btn-sm" id="cpo-retail-print" disabled onclick="retailAdvanceAction('print')">พิมพ์เว้นวันที่ (ต้นฉบับ + สำเนา)</button><button class="btn btn-sm" onclick="loadRetailAdvance()">โหลดสถานะ</button><button class="btn btn-sm" onclick="retailAdvanceAction('withdraw')">ยกเลิกคำขอ / ขอใหม่</button></div>
               <div id="cpo-retail-advance" role="status"></div>
@@ -1319,33 +1329,6 @@
               <button class="btn btn-sm" onclick="issueRetailReceipt()">ออกเอกสารอย่างย่อและบันทึก VAT</button>
               <div id="cpo-retail-status" role="status"></div>
             </details>
-            <input id="cpo-refnote-tax" onchange="saveDocReferNote('tax',this.value)" placeholder="ข้อความเหนือ E.&O.E. เช่น รบกวนหักภาษี ณ ที่จ่าย (%)" style="width:100%;font-size:11px;margin-bottom:5px">
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn btn-primary" onclick="printCustomerDoc('tax','customer')" style="font-size:12px;padding:5px 12px">ต้นฉบับลูกค้า</button>
-              <button class="btn" onclick="printCustomerDoc('tax','company')" style="font-size:12px;padding:5px 12px;border:1px solid var(--border2)">สำเนาบริษัท</button>
-            </div>
-          </div>
-          <div style="margin-bottom:8px">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px">📦 ใบส่งของ / ใบแจ้งหนี้ (DELIVERY ORDER/INVOICE)</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn btn-primary" onclick="printCustomerDoc('delivery','customer')" style="font-size:12px;padding:5px 12px">ต้นฉบับลูกค้า</button>
-              <button class="btn" onclick="printCustomerDoc('delivery','company')" style="font-size:12px;padding:5px 12px;border:1px solid var(--border2)">สำเนาบริษัท</button>
-            </div>
-          </div>
-          <div style="margin-bottom:8px">
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px">💵 ใบเสร็จรับเงิน (RECEIPT)</div>
-            <input id="cpo-refnote-receipt" onchange="saveDocReferNote('receipt',this.value)" placeholder="ข้อความเหนือ E.&O.E. เช่น Refer No. INV..." style="width:100%;font-size:11px;margin-bottom:5px">
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn btn-primary" onclick="printCustomerDoc('receipt','customer')" style="font-size:12px;padding:5px 12px">ต้นฉบับลูกค้า</button>
-              <button class="btn" onclick="printCustomerDoc('receipt','company')" style="font-size:12px;padding:5px 12px;border:1px solid var(--border2)">สำเนาบริษัท</button>
-            </div>
-          </div>
-          <div>
-            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:5px">📋 ใบส่งของชั่วคราว (ไม่แสดงราคา)</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn" onclick="printCustomerDoc('tempdelivery','customer')" style="font-size:12px;padding:5px 12px;border:1px solid var(--border2)">📋 ออกใบส่งของชั่วคราว</button>
-            </div>
-          </div>
         </div>
         <div style="font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">PO ที่ได้รับ</div>
         <div id="cpo-list" style="max-height:200px;overflow-y:auto"></div>
@@ -1700,7 +1683,7 @@
 <script src="../shared/sale-payment-core.js?v=taxdocuments20261115"></script>
 <script src="js/pages/purchase-expenses.js?v=whtcertificate20261115"></script>
 <script src="js/pages/saletracker.js?v=receiptpayments20261222"></script>
-<script src="js/pages/receipts.js?v=payments20261222"></script>
+<script src="js/pages/receipts.js?v=receiptui20261222"></script>
 <script src="js/pages/customer-documents.js?v=receiptpayments20261222"></script>
 <script src="../shared/billing-core.js?v=inclusive20261126"></script>
 <script src="js/pages/retail-receipt.js?v=receiptfixed20261129"></script>

@@ -1,5 +1,34 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),runtime=require('./helpers/customer-doc-runtime.cjs');
 const admin={email:'admin@dongroups.com'};
+test('customer receipt hides automatic PAY references but retains entered payment references',()=>{
+ const c=vm.createContext({document:{},console,Map,Set});c.window=c;
+ vm.runInContext(fs.readFileSync('salepro/js/pages/receipts.js','utf8'),c);
+ const manager=vm.runInContext('ReceiptManager',c),record={documents:{receipt:{number:'RV69-12-001',date:'2026-12-20'}},payment:{method:'เงินสด',gross:5000,wht:0,cash:5000},quoteTitle:'JK15-11-2026'};
+ for(const reference of ['', '   ', 'PAY-1797934237105']){
+  record.payment.reference=reference;
+  const html=manager.html(record);assert.match(html,/วิธีชำระ เงินสด<\/small>/);assert.doesNotMatch(html,/PAY-1797934237105| · อ้างอิง /);
+ }
+ record.payment.reference='TRANSFER-123 & 456';
+ assert.match(manager.html(record),/วิธีชำระ เงินสด · อ้างอิง TRANSFER-123 &amp; 456/);
+});
+test('50% then balance: both receipts reprint unchanged and leave the full invoice record untouched',()=>{
+ const r=runtime();r.tables.Quotations[0].TotalAmount=10000;
+ const invoice=r.issue().record,invoiceRow=JSON.stringify(r.tables.CustomerDocuments[0]),settings=JSON.stringify(r.tables.Settings);
+ const issuePayment=(id,date)=>{const plan=r.request('receiptPlan',{paymentId:id,date}).plan;return r.request('receiptIssue',{paymentId:id,date,expected:plan.expected}).record;};
+ r.tables.Payments.push({id:'deposit',QuoteID:'q',AmountPaid:5000,WHTAmount:0,ReceivedAmount:5000,PaymentDate:'2026-12-20',PaymentMethod:'เงินโอน'});
+ const first=issuePayment('deposit','2026-12-20');
+ assert.equal(first.documents.receipt.number,'RV69-12-001');assert.equal(first.payment.gross,5000);
+ r.tables.Payments.push({id:'balance',QuoteID:'q',AmountPaid:5000,WHTAmount:0,ReceivedAmount:5000,PaymentDate:'2026-12-25',PaymentMethod:'เงินโอน'});
+ const second=issuePayment('balance','2026-12-25');
+ assert.equal(second.documents.receipt.number,'RV69-12-002');assert.equal(second.payment.gross,5000);
+ const payments=JSON.stringify(r.tables.Payments);
+ for(const record of [first,second]){let current=record;for(let i=0;i<2;i++){current=r.request('receiptPrint',{recordId:current.id,revision:current.revision}).record;assert.equal(JSON.stringify(current.documents),JSON.stringify(record.documents));assert.equal(JSON.stringify(current.payment),JSON.stringify(record.payment));assert.equal(current.quoteTotal,10000);}}
+ assert.equal(JSON.stringify(r.tables.CustomerDocuments.find(row=>row.id===invoice.id)),invoiceRow);
+ assert.equal(JSON.stringify(r.tables.Settings),settings);assert.equal(JSON.stringify(r.tables.Payments),payments);
+ assert.equal(r.plan().document.number,invoice.documents.tax.number);
+ assert.equal(r.plan({quoteId:'b',_actor:admin}).proposed,'IV69-12-002');
+ assert.equal(r.tables.CustomerDocuments.length,3);
+});
 function setup(){const r=runtime();r.tables.Quotations[0].TotalAmount=10000;r.tables.Payments.push({id:'half',QuoteID:'q',AmountPaid:5000,WHTAmount:150,ReceivedAmount:4850,PaymentVersion:'2',PaymentDate:'2026-12-20',PaymentMethod:'เงินโอน',Reference:'Deposit 50%'},{id:'rest',QuoteID:'q',AmountPaid:5000,WHTAmount:0,PaymentDate:'2027-01-05',PaymentMethod:'เงินโอน',Reference:'Balance'});const request=(op,fields={})=>r.request(op,{paymentId:'half',date:'2026-12-20',...fields});return {...r,receipt:request,planReceipt:fields=>request('receiptPlan',fields).plan,issueReceipt:fields=>{const plan=request('receiptPlan',fields).plan;return request('receiptIssue',{...fields,expected:plan.expected});}};}
 test('preview consumes nothing; receipt uses actual partial settlement, withholding and cash',()=>{const r=setup();assert.equal(r.planReceipt().proposed,'RV69-12-001');assert.equal(r.writes(),0);const record=r.issueReceipt().record;assert.equal(record.payment.gross,5000);assert.equal(record.payment.wht,150);assert.equal(record.payment.cash,4850);assert.equal(record.documents.receipt.number,'RV69-12-001');assert.equal(record.quoteTotal,10000);assert.equal(record.paymentId,'half');assert.equal(r.tables.Payments.length,2);});
 test('each payment gets a separate monthly receipt; invoice counter remains independent',()=>{const r=setup();r.issueReceipt();const second=r.issueReceipt({paymentId:'rest',date:'2027-01-05'}).record;assert.equal(second.documents.receipt.number,'RV70-01-001');assert.equal(second.payment.gross,5000);assert.equal(r.issue().record.documents.tax.number,'IV69-12-001');assert.equal(r.issueReceipt().record.documents.receipt.number,'RV69-12-001');assert.equal(r.tables.CustomerDocuments.length,3);});
