@@ -2,10 +2,24 @@
 // DRAG & DROP — ITEMS REORDER
 // ============================================================
 let dragSrcId = null;
-
+let itemDropMarker = null;
+function clearItemDropMarker() {
+  if (itemDropMarker) itemDropMarker.remove();
+  itemDropMarker = null;
+}
+function itemDropAfter(row, y) {
+  const rect = row.getBoundingClientRect();
+  return y >= rect.top + rect.height / 2;
+}
+function itemDragOutside(e) {
+  if (!e.target.closest?.('#items-body tr')) clearItemDropMarker();
+}
 function itemDragStart(e, id) {
   if (!e.target.closest?.('.drag-handle')) { e.preventDefault(); return; }
   dragSrcId = id;
+  clearItemDropMarker();
+  document.addEventListener('dragover', itemDragOutside);
+  document.addEventListener('scroll', clearItemDropMarker, true);
   e.currentTarget.style.opacity = '0.4';
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', String(id));
@@ -14,28 +28,50 @@ function itemDragOver(e) {
   if (dragSrcId === null) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
-  document.querySelectorAll('#items-body tr').forEach(r => r.style.borderTop = '');
-  e.currentTarget.style.borderTop = '2px solid var(--accent)';
+  const row = e.currentTarget;
+  if (String(row.dataset.id) === String(dragSrcId)) { clearItemDropMarker(); return; }
+  const after = itemDropAfter(row, e.clientY), rect = row.getBoundingClientRect();
+  if (!itemDropMarker) {
+    itemDropMarker = document.createElement('div');
+    itemDropMarker.id = 'item-drop-marker';
+    itemDropMarker.setAttribute('role', 'status');
+    itemDropMarker.style.cssText = 'position:fixed;height:4px;background:#06b6d4;box-shadow:0 0 0 1px #fff,0 0 12px #06b6d4;z-index:10000;pointer-events:none;border-radius:4px';
+    const label = document.createElement('span');
+    label.style.cssText = 'position:absolute;left:10px;padding:5px 10px;border-radius:6px;background:#075985;color:#fff;font:bold 12px Tahoma;white-space:nowrap;max-width:calc(100vw - 50px);overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px #0005';
+    itemDropMarker.appendChild(label);
+    document.body.appendChild(itemDropMarker);
+  }
+  const item = quoteItems.find(i => String(i.id) === String(row.dataset.id));
+  const name = item ? (item.name || item.title || item.text || ({blank:'บรรทัดว่าง',pagebreak:'ตัวแบ่งหน้า'}[item.type]) || 'รายการนี้') : 'รายการนี้';
+  itemDropMarker.firstChild.textContent = (after ? '▼ วางหลัง: ' : '▲ วางก่อน: ') + name;
+  itemDropMarker.firstChild.style.top = after || rect.top < 36 ? '7px' : '-30px';
+  const left = Math.max(4, rect.left);
+  itemDropMarker.style.left = left + 'px';
+  itemDropMarker.style.width = Math.max(0, Math.min(rect.right, window.innerWidth - 4) - left) + 'px';
+  itemDropMarker.style.top = (after ? rect.bottom - 2 : rect.top - 2) + 'px';
+}
+function finishItemDrag() {
+  dragSrcId = null;
+  clearItemDropMarker();
+  document.removeEventListener('dragover', itemDragOutside);
+  document.removeEventListener('scroll', clearItemDropMarker, true);
+  document.querySelectorAll('#items-body tr').forEach(r => { r.style.opacity = ''; r.style.borderTop = ''; });
 }
 function itemDrop(e, targetId) {
   if (dragSrcId === null) return;
   e.preventDefault();
-  document.querySelectorAll('#items-body tr').forEach(r => r.style.borderTop = '');
-  const sourceId = dragSrcId;
-  dragSrcId = null;
-  document.querySelectorAll('#items-body tr').forEach(r => r.style.opacity = '');
+  const sourceId = dragSrcId, after = itemDropAfter(e.currentTarget, e.clientY);
+  finishItemDrag();
   if (sourceId === targetId) return;
   const srcIdx = quoteItems.findIndex(i => i.id === sourceId);
-  const tgtIdx = quoteItems.findIndex(i => i.id === targetId);
-  if (srcIdx < 0 || tgtIdx < 0) return;
+  if (srcIdx < 0 || !quoteItems.some(i => i.id === targetId)) return;
   const [moved] = quoteItems.splice(srcIdx, 1);
-  quoteItems.splice(tgtIdx, 0, moved);
+  const targetIndex = quoteItems.findIndex(i => i.id === targetId);
+  quoteItems.splice(targetIndex + (after ? 1 : 0), 0, moved);
   renderItems();
 }
 function itemDragEnd(e) {
-  dragSrcId = null;
-  e.currentTarget.style.opacity = '';
-  document.querySelectorAll('#items-body tr').forEach(r => r.style.borderTop = '');
+  finishItemDrag();
 }
 
 // ============================================================
