@@ -96,7 +96,7 @@ function renderCatalog() {
     const margin = (p.Price||0) - cost;
     return `
     <div class="cat-card" draggable="true" data-catalog-product="${escHtml(p.id)}">
-      <div class="name">${escHtml(p.Title||'')}</div>
+      <div class="name">${escHtml(p.Title||'')}</div>${[true,'true',1,'1'].includes(p.ServiceComponent)?'<small style="color:var(--accent2)">ใช้คำนวณงานบริการได้</small>':''}
       <div class="sku">${escHtml(ex.pn||p.SKU||'')}</div>
       <div class="price">${CatalogPolicy.sellable(p)?fmt(p.Price):'Draft · ยังไม่มีราคาขาย'} <span style="font-size:11px;color:var(--muted);font-weight:400">/${p.Unit||''}</span></div>
       ${cost>0&&CatalogPolicy.sellable(p)?`<div style="font-size:11px;color:var(--muted);margin-top:2px">ทุน ${fmt(cost)} · กำไร <span style="color:${margin>=0?'var(--green)':'var(--red)'}">${fmt(margin)}</span></div>`:''}

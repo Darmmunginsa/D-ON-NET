@@ -115,7 +115,7 @@ function renderCatalog(){
     const ex=catExtra(p.id), cost=+ex.cost||0, margin=(+p.Price||0)-cost, vd=ex.vendorId?getVendorById(ex.vendorId):null;
     return `<tr draggable="true" data-catalog-product="${esc(p.id)}">
       <td style="font-family:var(--mono);font-size:11px">${esc(ex.pn||p.SKU||'')}</td>
-      <td style="font-weight:500">${esc(p.Title||'')}${ex.pdoc?` <a href="${ex.pdoc.url}" target="_blank" title="เอกสารซื้อ">📄</a>`:''}</td>
+      <td style="font-weight:500">${esc(p.Title||'')}${[true,'true',1,'1'].includes(p.ServiceComponent)?' <span style="font-size:10px;color:var(--accent2)">ส่วนประกอบบริการ</span>':''}${ex.pdoc?` <a href="${ex.pdoc.url}" target="_blank" title="เอกสารซื้อ">📄</a>`:''}</td>
       <td>${esc(p.Category||'')}</td>
       <td style="text-align:right;font-family:var(--mono)">${fmt(cost)}</td>
       <td style="text-align:right;font-family:var(--mono)">${CatalogPolicy.sellable(p)?fmt(p.Price):'Draft · ยังไม่มีราคา'}</td>
@@ -145,6 +145,7 @@ async function uploadProductDoc(input){
 function fillVendorSelect(sel){ const el=document.getElementById('np-vendor'); if(el)el.innerHTML=vendorOptions(sel); }
 function openAddProduct(){
   editingProductId=null; _npPDoc=null;
+  if(document.getElementById('np-service-component'))document.getElementById('np-service-component').checked=false;
   document.getElementById('pm-title').textContent='เพิ่มสินค้าใหม่';
   ['np-name','np-sku','np-pn','np-cost','np-price','np-unit','np-desc','np-internal-notes'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   document.getElementById('np-cat').value='Hardware';
@@ -155,6 +156,7 @@ function openAddProduct(){
 function editProduct(id){
   const p=catalogData.find(c=>c.id===id); if(!p)return;
   editingProductId=id; const ex=catExtra(id); _npPDoc=ex.pdoc||null;
+  if(document.getElementById('np-service-component'))document.getElementById('np-service-component').checked=[true,'true',1,'1'].includes(p.ServiceComponent);
   document.getElementById('pm-title').textContent='แก้ไขสินค้า';
   document.getElementById('np-name').value=p.Title||'';
   document.getElementById('np-sku').value=p.SKU||'';
@@ -172,7 +174,7 @@ function editProduct(id){
 async function saveProduct(){
   const name=document.getElementById('np-name').value, price=+document.getElementById('np-price').value;
   const priceText=document.getElementById('np-price').value.trim();if(!name.trim()||(priceText!==''&&(!Number.isFinite(price)||price<=0))){toast('กรอกชื่อสินค้า และราคาขายต้องมากกว่า 0 หรือเว้นว่างเป็น Draft','error');return;}
-  const fields={Title:name,SKU:document.getElementById('np-sku').value,Price:priceText===''?'':price,CatalogStatus:priceText===''?'Draft':'Active',Unit:document.getElementById('np-unit').value,Category:document.getElementById('np-cat').value,InternalNotes:document.getElementById('np-internal-notes').value.trim(),Description:document.getElementById('np-desc').value};
+  const fields={ServiceComponent:document.getElementById('np-service-component')?.checked===true,Title:name,SKU:document.getElementById('np-sku').value,Price:priceText===''?'':price,CatalogStatus:priceText===''?'Draft':'Active',Unit:document.getElementById('np-unit').value,Category:document.getElementById('np-cat').value,InternalNotes:document.getElementById('np-internal-notes').value.trim(),Description:document.getElementById('np-desc').value};
   const extra={cost:+document.getElementById('np-cost').value||0,vendorId:document.getElementById('np-vendor').value||'',pn:document.getElementById('np-pn').value||'',pdoc:_npPDoc||null};
   try{
     toast('กำลังบันทึก...','info'); let pid=editingProductId;
