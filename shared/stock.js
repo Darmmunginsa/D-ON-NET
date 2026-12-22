@@ -5,10 +5,14 @@ const $=id=>document.getElementById(id),labels={receive:'รับเข้า',
 const actor=()=>String(typeof currentUser!=='undefined'?currentUser?.email||'':'').trim().toLowerCase();
 const key=()=> 'donnet-stock-pending:'+actor();
 const qty=v=>Number(v||0).toLocaleString('th-TH',{maximumFractionDigits:3});
+function cacheKey(){return 'donnet-stock-cache-v1:'+JSON.stringify([location.origin,location.pathname,state.account,state.mode,state.context.quoteId||'',state.context.jobId||'',state.context.purchaseId||'']);}
+function cached(){try{const value=JSON.parse(localStorage.getItem(cacheKey())||'null');return value?.data&&value.data.permissions&&['products','moves','quotes','jobs','purchasers'].every(name=>Array.isArray(value.data[name]))&&Number.isFinite(value.at)?value:null;}catch{return null;}}
+function cache(data){try{localStorage.setItem(cacheKey(),JSON.stringify({data,at:Date.now()}));}catch{}}
+function writeAvailability(){const stale=!state?.fresh||!navigator.onLine;for(const el of document.querySelectorAll('#stock-form,#stock-access-form'))el.inert=stale;for(const b of document.querySelectorAll('[data-receive-purchase],[data-stock-use],#stock-check'))b.disabled=stale;}
 function pending(){try{return JSON.parse(sessionStorage.getItem(key())||'null');}catch{return null;}}
 function savePending(value){if(value)sessionStorage.setItem(key(),JSON.stringify(value));else sessionStorage.removeItem(key());}
 function message(text){if($('stock-message'))$('stock-message').textContent=text;}
-async function api(payload){const account=state?.account;if(!account||account!==actor())throw Error('บัญชีเปลี่ยน กรุณาเปิด Stock ใหม่');const result=await _call({action:'inventory',...payload});if(!state||state.account!==account||actor()!==account)throw Error('บัญชีเปลี่ยน กรุณาเปิด Stock ใหม่');return result;}
+async function api(payload){const target=state,account=state?.account;if(!account||account!==actor())throw Error('บัญชีเปลี่ยน กรุณาเปิด Stock ใหม่');if(payload.op!=='list'&&payload.op!=='status'&&(!state.fresh||!navigator.onLine))throw Error('กรุณา Sync ยอดล่าสุดก่อนบันทึก Stock');const result=await _call({action:'inventory',...payload});if(state!==target||state.account!==account||actor()!==account)throw Error('บัญชีเปลี่ยน กรุณาเปิด Stock ใหม่');return result;}
 function lock(value){busy=value;const panel=$('stock-workspace');if(panel)panel.inert=value;const bar=$('stock-progress');if(bar)bar.hidden=!value;}
 function reset(){generation++;$('stock-overlay')?.remove();state=null;busy=false;returnFocus?.focus?.();returnFocus=null;}
 function close(){if(busy)return;reset();}
@@ -17,13 +21,14 @@ async function open(mode='sale',context={}){
   close();returnFocus=document.activeElement;state={mode,context,account:actor(),data:null,ui:{tab:context.purchaseId?'receipts':'inventory',search:'',status:'all',history:'all',historySearch:''}};
   const el=document.createElement('div');el.id='stock-overlay';el.className='stock-overlay';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Stock สินค้า');
   el.innerHTML='<div class="stock-dialog"><header><div><h2>Stock สินค้า</h2><small>INVENTORY WORKSPACE · จัดการสินค้าและความเคลื่อนไหวในที่เดียว</small></div><button type="button" id="stock-close">ปิด</button></header><progress id="stock-progress" aria-label="กำลังโหลดหรือบันทึก Stock"></progress><div id="stock-message" class="stock-message" role="status"></div><div id="stock-workspace"></div></div>';
-  document.body.append(el);$('stock-close').onclick=close;el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const focusable=[...el.querySelectorAll('button,input,select,textarea,[tabindex]')].filter(x=>!x.disabled&&x.getClientRects().length&&!x.closest('[hidden]'));const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});$('stock-close').focus();await refresh();
+  document.body.append(el);$('stock-close').onclick=close;el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const focusable=[...el.querySelectorAll('button,input,select,textarea,[tabindex]')].filter(x=>!x.disabled&&x.getClientRects().length&&!x.closest('[hidden]'));const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});$('stock-close').focus();const saved=cached();if(saved){state.data=saved.data;state.fresh=false;state.cachedAt=saved.at;render();writeAvailability();message('แสดงข้อมูลในเครื่อง · ล่าสุด '+new Date(saved.at).toLocaleString('th-TH')+' · กำลัง Sync ยอดล่าสุด');}await refresh();
 }
 async function refresh(){
-  if(!state)return;const run=++generation;lock(true);message('กำลังโหลด Stock…');
-  try{const data=await api({op:'list',quoteId:state.context.quoteId||'',jobId:state.context.jobId||''});if(run!==generation)return;state.data=data;render();message(pending()?'มีรายการรอตรวจผลจากครั้งก่อน กดตรวจสอบผลก่อนเริ่มรายการใหม่':'ข้อมูล Stock ล่าสุด · เวลา '+new Date().toLocaleTimeString('th-TH'));}
-  catch(error){message(error.message);}finally{if(run===generation)lock(false);}
+  if(!state)return;const run=++generation,target=state,hasData=!!state.data;state.fresh=false;writeAvailability();if(!hasData)lock(true);else $('stock-progress').hidden=false;message(hasData?'แสดงข้อมูลในเครื่อง · กำลัง Sync ยอดล่าสุด…':'กำลังโหลด Stock ครั้งแรก…');
+  try{const data=await api({op:'list',quoteId:state.context.quoteId||'',jobId:state.context.jobId||''});if(run!==generation||state!==target)return;state.data=data;state.fresh=true;state.cachedAt=Date.now();cache(data);render();writeAvailability();message(pending()?'มีรายการรอตรวจผลจากครั้งก่อน กดตรวจสอบผลก่อนเริ่มรายการใหม่':'Sync สำเร็จ · ข้อมูล Stock ล่าสุด '+new Date().toLocaleTimeString('th-TH'));}
+  catch(error){if(run===generation&&state===target){state.fresh=false;writeAvailability();message(hasData?'Sync ไม่สำเร็จ · แสดงข้อมูลในเครื่อง ณ '+new Date(state.cachedAt).toLocaleString('th-TH')+' · ดูข้อมูลได้ แต่ต้อง Sync ก่อนบันทึก':error.message);}}finally{if(run===generation&&state===target){lock(false);writeAvailability();}}
 }
+
 function render(){
   const d=state.data,ctx=state.context,manager=state.mode==='purchase'&&d.permissions.receive,tech=state.mode==='tech',write=manager||tech;
   $('stock-workspace').innerHTML=(ctx.quoteId?'<p class="stock-context">งานที่เกี่ยวข้อง: '+esc(d.quotes.find(q=>q.id===ctx.quoteId)?.title||d.jobs.find(j=>j.quoteId===ctx.quoteId)?.quoteTitle||ctx.quoteId)+'</p>':'')+
@@ -65,7 +70,7 @@ function renderProducts(){if(!state?.data)return;const search=($('stock-search')
   const products=d.products.filter(p=>(p.title+' '+p.sku).toLowerCase().includes(search)&&(state.ui.status==='all'||(state.ui.status==='available'?p.quantity>0:p.quantity<=0)));
   $('stock-products').innerHTML=products.map(p=>'<tr><td><strong>'+esc(p.title)+'</strong><small>'+esc(p.sku||'ไม่มี SKU')+'</small></td><td class="stock-number">'+qty(p.quantity)+' '+esc(p.unit)+'</td><td class="'+(p.quantity>0?'stock-good':'stock-zero')+'">'+(p.quantity>0?'พร้อมเบิก':'หมด')+(p.active?'':' · ปิดใช้งาน')+'</td>'+(state.context.quoteId?'<td class="stock-number">'+qty((d.jobBalances||{})[p.id]||0)+' '+esc(p.unit)+'</td>':'')+($('stock-form')?'<td><button class="stock-row-action" data-stock-use="'+esc(p.id)+'" type="button">'+(state.mode==='tech'?'เบิก / คืน':'รับเข้า / ตรวจนับ')+'</button></td>':'')+'</tr>').join('')||'<tr><td colspan="5" class="stock-empty">ไม่พบสินค้าที่ตรงกับตัวกรอง</td></tr>';
   document.querySelectorAll('[data-stock-use]').forEach(b=>b.onclick=()=>{setTab('entry');$('stock-product').value=b.dataset.stockUse;available();$('stock-quantity').focus();});
-  $('stock-summary').textContent='แสดง '+products.length+' รายการ · พร้อมเบิก '+products.filter(p=>p.quantity>0).length+' รายการ · หมด '+products.filter(p=>p.quantity<=0).length+' รายการ';
+  $('stock-summary').textContent='แสดง '+products.length+' รายการ · พร้อมเบิก '+products.filter(p=>p.quantity>0).length+' รายการ · หมด '+products.filter(p=>p.quantity<=0).length+' รายการ';writeAvailability();
 }
 function productOptions(){const type=$('stock-type').value;$('stock-quantity').min=type==='count'?'0':'0.001';$('stock-reference').required=type==='receive';$('stock-note').required=type==='count';
   const prior=$('stock-product').value;$('stock-product').innerHTML='<option value="">เลือกสินค้า</option>'+state.data.products.filter(p=>p.active||['return','count'].includes(type)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title+' · คงเหลือ '+qty(p.quantity)+' '+p.unit)+'</option>').join('');$('stock-product').value=prior;jobOptions();available();}
@@ -80,5 +85,7 @@ async function submit(event){event.preventDefault();if(busy)return;lock(true);
   finally{lock(false);}
 }
 async function checkPending(){const req=pending();if(!req)return;lock(true);try{const result=await api({op:'status',requestId:req.requestId});if(result.item){savePending(null);await refresh();message('พบรายการเดิมบันทึกแล้ว: '+labels[result.item.Type]+' '+result.item.ProductTitle+' · กรุณาตรวจประวัติ');}else{const result=await api(req);savePending(null);await refresh();message('บันทึกรายการเดิมสำเร็จ: '+result.item.ProductTitle);}}catch(error){message(error.message+' · ถ้าเป็นข้อมูลกรอกผิด สามารถแก้ฟอร์มแล้วบันทึกใหม่ด้วยรหัสรายการเดิมได้');}finally{lock(false);}}
+root.addEventListener('online',()=>{if(state&&!busy)refresh();});
+root.addEventListener('offline',()=>{if(state){state.fresh=false;writeAvailability();message('ออฟไลน์ · แสดงข้อมูลที่ Sync ล่าสุด · กลับมาออนไลน์เพื่อบันทึก Stock');}});
 root.StockPortal={open,close,refresh,reset};
 })(globalThis);
