@@ -258,6 +258,7 @@ function initNewQuote() {
   document.getElementById('q-terms').value = _termsDef || companySettings?.FooterText || 'ชำระภายใน 30 วันนับจากวันรับสินค้า';
   quoteItems = [];
   addItem(); addItem();
+  if(typeof NoteTemplates!=='undefined')NoteTemplates.applyNewQuote(quoteItems);
   // ใบใหม่ — รีเซ็ตส่วนลดรวม + ขนาดฟอนต์ + คอลัมน์ + ระยะห่าง เป็นค่าเริ่มต้น
   const _gd = document.getElementById('g-disc'); if (_gd) _gd.value = 0;
   const _gdm = document.getElementById('g-disc-mode'); if (_gdm) _gdm.value = 'pct';
@@ -1568,6 +1569,7 @@ let _quoteSaveBusy=false;
 async function saveQuote(status,options={}){
   if(_quoteSaveBusy)return;_quoteSaveBusy=true;
   try{
+    if(typeof NoteTemplates!=='undefined')await NoteTemplates.waitDefaults();
     if((status!=='Draft'||options.online)&&typeof ensureStartupData==='function')await ensureStartupData();
     if(status==='Draft'&&!options.online&&!editingQuoteId&&typeof LocalFirst!=='undefined'&&LocalFirst.ready())return await LocalFirst.save(true);
     if((status==='Pending'||status==='Approved'||options.online)&&typeof LocalFirst!=='undefined'&&LocalFirst.activeId())await LocalFirst.beforeSubmit();
